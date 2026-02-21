@@ -1,0 +1,124 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Login - Gururiz</title>
+    <link rel="stylesheet" href="../assets/css/style.css">
+    <style>
+        body { 
+            font-family: sans-serif; 
+            display: flex; justify-content: 
+            center; align-items: center; 
+            height: 100vh; 
+            background-color: #f4f4f4; 
+        }
+        .container { 
+            background: white; 
+            padding: 2rem; border-radius: 
+            8px; box-shadow: 0 4px 6px rgba(0,0,0,0.1); 
+            width: 350px; }
+        h2 { 
+            text-align: center; 
+            color: #333; 
+        }
+        input { 
+            width: 100%; 
+            padding: 10px; margin: 
+            10px 0; border: 1px solid #ddd; 
+            border-radius: 4px; 
+            box-sizing: border-box; 
+        }
+        button { width: 100%; 
+            padding: 10px; 
+            background-color: #007bff; 
+            color: white; 
+            border: none; 
+            border-radius: 4px; 
+            cursor: pointer; 
+            font-size: 16px; 
+        }
+        button:hover { 
+            background-color: #0056b3; 
+        }
+        .message { 
+            margin-top: 15px; 
+            text-align: center; 
+            font-size: 14px; 
+        }
+        .error { 
+            color: red; 
+        }
+    </style>
+</head>
+<body>
+
+    <div class="container">
+        <h2>Gururiz Login</h2>
+        <form id="loginForm">
+            <input type="tel" id="mobile" placeholder="Mobile Number" required>
+            <input type="password" id="password" placeholder="Password" required>
+            <select id="role" required style="width: 100%; padding: 10px; margin-bottom: 15px; border: 1px solid #ddd; border-radius: 4px;">
+                <option value="student">Student</option>
+                <option value="parent">Parent</option>
+                <option value="admin">Admin</option>
+            </select>
+            
+            <!-- <button type="submit">Login</button> -->
+            <button type="submit">Login</button>
+        </form>
+        <div id="message" class="message"></div>
+        <p style="text-align: center; margin-top: 10px;">
+            <a href="register_institute.html">Register New Institute</a>
+        </p>
+    </div>
+
+    <script>
+        const form = document.getElementById('loginForm');
+        const messageDiv = document.getElementById('message');
+
+        form.addEventListener('submit', async (e) => {
+            e.preventDefault();
+
+            const data = {
+                mobile: document.getElementById('mobile').value,
+                password: document.getElementById('password').value,
+                role: document.getElementById('role').value 
+            };
+
+            try {
+                const response = await fetch('http://localhost:3000/api/auth/login', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify(data)
+                });
+
+                const result = await response.json();
+
+                if (response.ok) {
+                    // ✅ SUCCESS: Save User Info & Redirect
+                    // We store the user object as a string in localStorage
+                    localStorage.setItem('user', JSON.stringify(result.user));
+
+                    // Redirect based on Role (Admin goes to Admin Dashboard, etc.)
+                    if (result.user.role === 'admin') {
+                        window.location.href = '../portals/admin/dashboard.html';
+                    } else if (result.user.role === 'student') {
+                        window.location.href = '../portals/student/dashboard.html';
+                    } else {
+                        window.location.href = '../portals/parent/dashboard.html';
+                    }
+                } else {
+                    messageDiv.textContent = '❌ ' + (result.error || 'Login failed');
+                    messageDiv.className = 'message error';
+                }
+            } catch (error) {
+                console.error(error);
+                messageDiv.textContent = '❌ Error connecting to server.';
+                messageDiv.className = 'message error';
+            }
+        });
+    </script>
+    
+</body>
+</html>

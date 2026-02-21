@@ -1,0 +1,377 @@
+<!-- <!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Mark Attendance - Gururiz</title>
+    <link rel="stylesheet" href="../../assets/css/style.css">
+    <style>
+        body { margin: 0; font-family: sans-serif; display: flex; height: 100vh; background-color: #f4f4f4; }
+        .sidebar { width: 250px; background-color: #343a40; color: white; display: flex; flex-direction: column; }
+        .sidebar h2 { text-align: center; padding: 20px 0; border-bottom: 1px solid #4b545c; margin: 0; }
+        .sidebar a { padding: 15px 20px; color: #c2c7d0; text-decoration: none; display: block; }
+        .sidebar a:hover { background-color: #495057; color: white; }
+        .sidebar a.active { background-color: #007bff; color: white; }
+        .content { flex: 1; padding: 20px; overflow-y: auto; }
+
+        /* Controls Area */
+        .controls { background: white; padding: 20px; border-radius: 5px; display: flex; gap: 15px; align-items: center; box-shadow: 0 2px 4px rgba(0,0,0,0.1); }
+        select, input[type="date"] { padding: 10px; border: 1px solid #ddd; border-radius: 4px; }
+        button#loadBtn { padding: 10px 20px; background-color: #007bff; color: white; border: none; border-radius: 4px; cursor: pointer; }
+        
+        /* Attendance List */
+        .student-list { margin-top: 20px; background: white; padding: 20px; border-radius: 5px; box-shadow: 0 2px 4px rgba(0,0,0,0.1); display: none; }
+        .student-row { display: flex; justify-content: space-between; align-items: center; padding: 10px; border-bottom: 1px solid #eee; }
+        .student-row:last-child { border-bottom: none; }
+        
+        /* Toggle Buttons */
+        .status-btn { padding: 5px 15px; border: 1px solid #ddd; background: #f8f9fa; cursor: pointer; border-radius: 20px; margin-left: 5px; }
+        .status-btn.present.active { background-color: #28a745; color: white; border-color: #28a745; }
+        .status-btn.absent.active { background-color: #dc3545; color: white; border-color: #dc3545; }
+
+        button#saveBtn { margin-top: 20px; width: 100%; padding: 15px; background-color: #28a745; color: white; border: none; font-size: 16px; border-radius: 4px; cursor: pointer; }
+    </style>
+</head>
+<body>
+
+    <div class="sidebar">
+        <h2>Gururiz Admin</h2>
+        <a href="dashboard.html">🏠 Dashboard</a>
+        <a href="students.html">🎓 Students</a>
+        <a href="courses.html">📚 Courses</a>
+        <a href="attendance.html" class="active">📅 Attendance</a>
+        <a href="../../auth/login.html" onclick="localStorage.clear()">🚪 Logout</a>
+    </div>
+
+    <div class="content">
+        <h2>Mark Attendance</h2>
+        
+        <div class="controls">
+            <select id="courseSelect">
+                <option value="">Loading Courses...</option>
+            </select>
+            <input type="date" id="datePicker">
+            <button id="loadBtn">Load Students</button>
+        </div>
+
+        <div id="studentListContainer" class="student-list">
+            <h3>Class List</h3>
+            <div id="listBody"></div>
+            <button id="saveBtn">💾 Save Attendance</button>
+            <p id="message" style="text-align: center; margin-top: 10px;"></p>
+        </div>
+    </div>
+
+    <script>
+        const user = JSON.parse(localStorage.getItem('user'));
+        if (!user || user.role !== 'admin') window.location.href = '../../auth/login.html';
+
+        // Set Date Picker to Today by default
+        document.getElementById('datePicker').valueAsDate = new Date();
+
+        // 1. Load Courses on Startup
+        async function loadCourses() {
+            const courseSelect = document.getElementById('courseSelect');
+            try {
+                const response = await fetch(`http://localhost:3000/api/courses/${user.institute_id}`);
+                const courses = await response.json();
+                courseSelect.innerHTML = '<option value="">-- Select Course --</option>';
+                courses.forEach(c => {
+                    const opt = document.createElement('option');
+                    opt.value = c.id;
+                    opt.textContent = c.name;
+                    courseSelect.appendChild(opt);
+                });
+            } catch (err) { console.error(err); }
+        }
+        loadCourses();
+
+        // 2. Load Students + Existing Attendance
+        document.getElementById('loadBtn').addEventListener('click', async () => {
+            const courseId = document.getElementById('courseSelect').value;
+            const date = document.getElementById('datePicker').value;
+            const listContainer = document.getElementById('studentListContainer');
+            const listBody = document.getElementById('listBody');
+
+            if (!courseId) return alert("Please select a course");
+
+            try {
+                // Fetch from our GET API
+                const response = await fetch(`http://localhost:3000/api/attendance/${courseId}/${date}`);
+                const students = await response.json();
+
+                listBody.innerHTML = ''; // Clear old list
+                
+                if (students.length === 0) {
+                    listBody.innerHTML = '<p>No students found in this course.</p>';
+                }
+
+                students.forEach(student => {
+                    // Check if they were already marked previously
+                    const isAbsent = student.attendance_status === 'absent';
+                    const isPresent = student.attendance_status === 'present' || student.attendance_status === null; // Default to present
+
+                    const row = document.createElement('div');
+                    row.className = 'student-row';
+                    row.innerHTML = `
+                        <div>
+                            <strong>${student.name}</strong> <br>
+                            <small style="color:#666">Roll: ${student.roll_number}</small>
+                        </div>
+                        <div class="actions" data-id="${student.student_id}">
+                            <button type="button" class="status-btn present ${isPresent ? 'active' : ''}" onclick="toggleStatus(this, 'present')">P</button>
+                            <button type="button" class="status-btn absent ${isAbsent ? 'active' : ''}" onclick="toggleStatus(this, 'absent')">A</button>
+                        </div>
+                    `;
+                    listBody.appendChild(row);
+                });
+
+                listContainer.style.display = 'block';
+
+            } catch (err) { console.error(err); }
+        });
+
+        // 3. Handle Button Toggles (Visual only)
+        window.toggleStatus = function(btn, status) {
+            const parent = btn.parentElement;
+            // Remove 'active' from all buttons in this row
+            parent.querySelectorAll('.status-btn').forEach(b => b.classList.remove('active'));
+            // Add 'active' to clicked button
+            btn.classList.add('active');
+        };
+
+        // 4. Save Attendance
+        document.getElementById('saveBtn').addEventListener('click', async () => {
+            const date = document.getElementById('datePicker').value;
+            const rows = document.querySelectorAll('.student-row .actions');
+            const attendanceData = [];
+
+            // Loop through every student row to see what was selected
+            rows.forEach(row => {
+                const studentId = row.getAttribute('data-id');
+                const isAbsent = row.querySelector('.status-btn.absent').classList.contains('active');
+                attendanceData.push({
+                    student_id: studentId,
+                    status: isAbsent ? 'absent' : 'present'
+                });
+            });
+
+            try {
+                const response = await fetch('http://localhost:3000/api/attendance/mark', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ date: date, attendance_data: attendanceData })
+                });
+                
+                const result = await response.json();
+                if (response.ok) {
+                    alert('✅ Attendance Saved!');
+                } else {
+                    alert('❌ Error: ' + result.error);
+                }
+            } catch (err) { console.error(err); }
+        });
+    </script>
+</body>
+</html> -->
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Mark Attendance - Gururiz</title>
+    <link rel="stylesheet" href="../../assets/css/style.css">
+    <style>
+        body { margin: 0; font-family: sans-serif; display: flex; height: 100vh; background-color: #f4f4f4; }
+        .sidebar { width: 250px; background-color: #343a40; color: white; display: flex; flex-direction: column; }
+        .sidebar h2 { text-align: center; padding: 20px 0; border-bottom: 1px solid #4b545c; margin: 0; }
+        .sidebar a { padding: 15px 20px; color: #c2c7d0; text-decoration: none; display: block; }
+        .sidebar a:hover { background-color: #495057; color: white; }
+        .sidebar a.active { background-color: #007bff; color: white; }
+        .content { flex: 1; padding: 20px; overflow-y: auto; }
+
+        /* Controls Area */
+        .controls { background: white; padding: 20px; border-radius: 5px; display: flex; flex-wrap: wrap; gap: 15px; align-items: center; box-shadow: 0 2px 4px rgba(0,0,0,0.1); }
+        select, input { padding: 10px; border: 1px solid #ddd; border-radius: 4px; flex: 1; }
+        button#loadBtn { padding: 10px 20px; background-color: #007bff; color: white; border: none; border-radius: 4px; cursor: pointer; }
+        button:hover { opacity: 0.9; }
+        
+        /* Search Bar specific style */
+        #searchStudent { min-width: 200px; border-color: #007bff; }
+
+        /* Attendance List */
+        .student-list { margin-top: 20px; background: white; padding: 20px; border-radius: 5px; box-shadow: 0 2px 4px rgba(0,0,0,0.1); display: none; }
+        .student-row { display: flex; justify-content: space-between; align-items: center; padding: 10px; border-bottom: 1px solid #eee; }
+        .student-row:last-child { border-bottom: none; }
+        
+        /* Toggle Buttons */
+        .status-btn { padding: 5px 15px; border: 1px solid #ddd; background: #f8f9fa; cursor: pointer; border-radius: 20px; margin-left: 5px; }
+        .status-btn.present.active { background-color: #28a745; color: white; border-color: #28a745; }
+        .status-btn.absent.active { background-color: #dc3545; color: white; border-color: #dc3545; }
+
+        button#saveBtn { margin-top: 20px; width: 100%; padding: 15px; background-color: #28a745; color: white; border: none; font-size: 16px; border-radius: 4px; cursor: pointer; }
+    </style>
+</head>
+<body>
+
+    <div class="sidebar">
+        <h2>Gururiz Admin</h2>
+        <a href="dashboard.html">🏠 Dashboard</a>
+        <a href="students.html">🎓 Students</a>
+        <a href="courses.html">📚 Courses</a>
+        <a href="attendance.html" class="active">📅 Attendance</a>
+        <a href="../../auth/login.html" onclick="localStorage.clear()">🚪 Logout</a>
+    </div>
+
+    <div class="content">
+        <h2>Mark Attendance</h2>
+        
+        <div class="controls">
+            <select id="courseSelect">
+                <option value="">Loading Courses...</option>
+            </select>
+            <input type="date" id="datePicker">
+            <button id="loadBtn">Load Class List</button>
+        </div>
+
+        <div id="studentListContainer" class="student-list">
+            <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 15px;">
+                <h3 style="margin:0;">Class List</h3>
+                <input type="text" id="searchStudent" placeholder="🔍 Find student by name or roll no..." style="max-width: 300px;">
+            </div>
+
+            <div id="listBody"></div>
+            <button id="saveBtn">💾 Save Attendance</button>
+            <p id="message" style="text-align: center; margin-top: 10px;"></p>
+        </div>
+    </div>
+
+    <script>
+        const user = JSON.parse(localStorage.getItem('user'));
+        if (!user || user.role !== 'admin') window.location.href = '../../auth/login.html';
+
+        document.getElementById('datePicker').valueAsDate = new Date();
+
+        // 1. Load Courses
+        async function loadCourses() {
+            const courseSelect = document.getElementById('courseSelect');
+            try {
+                const response = await fetch(`http://localhost:3000/api/courses/${user.institute_id}`);
+                const courses = await response.json();
+                courseSelect.innerHTML = '<option value="">-- Select Course --</option>';
+                courses.forEach(c => {
+                    const opt = document.createElement('option');
+                    opt.value = c.id; opt.textContent = c.name;
+                    courseSelect.appendChild(opt);
+                });
+            } catch (err) { console.error(err); }
+        }
+        loadCourses();
+
+        // 2. Load Students
+        document.getElementById('loadBtn').addEventListener('click', async () => {
+            const courseId = document.getElementById('courseSelect').value;
+            const date = document.getElementById('datePicker').value;
+            const listContainer = document.getElementById('studentListContainer');
+            const listBody = document.getElementById('listBody');
+
+            if (!courseId) return alert("Please select a course");
+
+            try {
+                const response = await fetch(`http://localhost:3000/api/attendance/${courseId}/${date}`);
+                const students = await response.json();
+
+                listBody.innerHTML = ''; 
+                
+                if (students.length === 0) {
+                    listBody.innerHTML = '<p>No students found in this course.</p>';
+                }
+
+                students.forEach(student => {
+                    const isAbsent = student.attendance_status === 'absent';
+                    const isPresent = student.attendance_status === 'present' || student.attendance_status === null;
+
+                    const row = document.createElement('div');
+                    row.className = 'student-row';
+                    // We add data attributes for searching easily
+                    row.setAttribute('data-name', student.name.toLowerCase());
+                    row.setAttribute('data-roll', student.roll_number.toLowerCase());
+
+                    row.innerHTML = `
+                        <div>
+                            <strong>${student.name}</strong> <br>
+                            <small style="color:#666">Roll: ${student.roll_number}</small>
+                        </div>
+                        <div class="actions" data-id="${student.student_id}">
+                            <button type="button" class="status-btn present ${isPresent ? 'active' : ''}" onclick="toggleStatus(this, 'present')">P</button>
+                            <button type="button" class="status-btn absent ${isAbsent ? 'active' : ''}" onclick="toggleStatus(this, 'absent')">A</button>
+                        </div>
+                    `;
+                    listBody.appendChild(row);
+                });
+
+                listContainer.style.display = 'block';
+
+            } catch (err) { console.error(err); }
+        });
+
+        // 3. NEW: Client-Side Search Function 🔍
+        document.getElementById('searchStudent').addEventListener('keyup', function() {
+            const query = this.value.toLowerCase();
+            const rows = document.querySelectorAll('.student-row');
+
+            rows.forEach(row => {
+                const name = row.getAttribute('data-name');
+                const roll = row.getAttribute('data-roll');
+
+                // If name OR roll number contains the typed text, show it.
+                if (name.includes(query) || roll.includes(query)) {
+                    row.style.display = 'flex';
+                } else {
+                    row.style.display = 'none';
+                }
+            });
+        });
+
+        // 4. Status Toggles
+        window.toggleStatus = function(btn, status) {
+            const parent = btn.parentElement;
+            parent.querySelectorAll('.status-btn').forEach(b => b.classList.remove('active'));
+            btn.classList.add('active');
+        };
+
+        // 5. Save Attendance
+        document.getElementById('saveBtn').addEventListener('click', async () => {
+            const date = document.getElementById('datePicker').value;
+            const rows = document.querySelectorAll('.student-row .actions');
+            const attendanceData = [];
+
+            rows.forEach(row => {
+                const studentId = row.getAttribute('data-id');
+                // Even if a row is hidden by search, we still save its status!
+                const isAbsent = row.querySelector('.status-btn.absent').classList.contains('active');
+                attendanceData.push({
+                    student_id: studentId,
+                    status: isAbsent ? 'absent' : 'present'
+                });
+            });
+
+            try {
+                const response = await fetch('http://localhost:3000/api/attendance/mark', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ date: date, attendance_data: attendanceData })
+                });
+                
+                const result = await response.json();
+                if (response.ok) {
+                    alert('✅ Attendance Saved!');
+                } else {
+                    alert('❌ Error: ' + result.error);
+                }
+            } catch (err) { console.error(err); }
+        });
+    </script>
+</body>
+</html>

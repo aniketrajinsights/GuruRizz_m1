@@ -1,0 +1,204 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Upload Materials - Gururiz</title>
+    <link rel="stylesheet" href="../../assets/css/style.css">
+    <style>
+        body { margin: 0; font-family: sans-serif; display: flex; height: 100vh; background-color: #f4f4f4; }
+        .sidebar { width: 250px; background-color: #343a40; color: white; display: flex; flex-direction: column; }
+        .sidebar h2 { text-align: center; padding: 20px 0; border-bottom: 1px solid #4b545c; margin: 0; }
+        .sidebar a { padding: 15px 20px; color: #c2c7d0; text-decoration: none; display: block; }
+        .sidebar a:hover { background-color: #495057; color: white; }
+        .sidebar a.active { background-color: #007bff; color: white; }
+        .content { flex: 1; padding: 20px; overflow-y: auto; }
+        
+        .card { background: white; padding: 20px; border-radius: 5px; box-shadow: 0 2px 4px rgba(0,0,0,0.1); margin-bottom: 20px; max-width: 600px; }
+        .row { display: flex; gap: 10px; margin-bottom: 10px; }
+        input, select { width: 100%; padding: 10px; border: 1px solid #ddd; border-radius: 4px; box-sizing: border-box; margin-bottom: 10px; }
+        button { width: 100%; padding: 10px; background-color: #28a745; color: white; border: none; border-radius: 4px; cursor: pointer; }
+        button:hover { opacity: 0.9; }
+
+        .material-list { list-style: none; padding: 0; }
+        .material-item { background: #f8f9fa; padding: 15px; border: 1px solid #eee; margin-bottom: 10px; border-radius: 4px; display: flex; justify-content: space-between; align-items: center; }
+        .badge { padding: 4px 8px; border-radius: 4px; font-size: 12px; color: white; font-weight: bold; margin-left: 10px; }
+        .bg-blue { background-color: #007bff; }
+        .bg-orange { background-color: #fd7e14; }
+    </style>
+</head>
+<body>
+
+    <div class="sidebar">
+        <h2>Gururiz Admin</h2>
+        <a href="dashboard.html">🏠 Dashboard</a>
+        <a href="students.html">🎓 Students</a>
+        <a href="courses.html">📚 Courses</a>
+        <a href="attendance.html">📅 Attendance</a>
+        <a href="fees.html">💰 Fees</a>
+        <a href="upload.html" class="active">📤 Upload Lecture</a>
+        <a href="../../auth/login.html" onclick="localStorage.clear()">🚪 Logout</a>
+    </div>
+
+    <div class="content">
+        <h2>Study Materials & Lectures</h2>
+
+        <div class="card">
+            <h3>➕ Add New Material</h3>
+            <form id="uploadForm">
+                <select id="courseSelect" required>
+                    <option value="">Loading courses...</option>
+                </select>
+                
+                <input type="text" id="title" placeholder="Title (e.g., Chapter 1: Thermodynamics)" required>
+                
+                <select id="typeSelect" required>
+                    <option value="link">YouTube / Web Link</option>
+                    <option value="file">Upload Document / PDF File</option>
+                </select>
+
+                <div id="linkGroup">
+                    <input type="url" id="linkUrl" placeholder="https://youtube.com/...">
+                </div>
+
+                <div id="fileGroup" style="display: none;">
+                    <input type="file" id="materialFile" accept=".pdf,.doc,.docx,.mp4">
+                </div>
+
+                <button type="submit">Upload Material</button>
+            </form>
+            <p id="message" style="text-align: center; margin-top: 10px;"></p>
+        </div>
+
+        <div class="card" style="max-width: 800px;">
+            <h3>📚 Uploaded Materials</h3>
+            <select id="filterCourse" style="margin-bottom: 15px;">
+                <option value="">Select a course to view materials</option>
+            </select>
+            <ul id="materialsList" class="material-list">
+                <p style="color: #666;">Select a course above to see uploaded files.</p>
+            </ul>
+        </div>
+    </div>
+
+    <script>
+        const user = JSON.parse(localStorage.getItem('user'));
+        if (!user || user.role !== 'admin') window.location.href = '../../auth/login.html';
+
+        // 1. Toggle between Link and File Inputs
+        const typeSelect = document.getElementById('typeSelect');
+        const linkGroup = document.getElementById('linkGroup');
+        const fileGroup = document.getElementById('fileGroup');
+
+        typeSelect.addEventListener('change', (e) => {
+            if (e.target.value === 'link') {
+                linkGroup.style.display = 'block';
+                fileGroup.style.display = 'none';
+            } else {
+                linkGroup.style.display = 'none';
+                fileGroup.style.display = 'block';
+            }
+        });
+
+        // 2. Load Courses
+        async function loadCourses() {
+            try {
+                const response = await fetch(`http://localhost:3000/api/courses/${user.institute_id}`);
+                const courses = await response.json();
+                
+                const courseSelect = document.getElementById('courseSelect');
+                const filterCourse = document.getElementById('filterCourse');
+                
+                courseSelect.innerHTML = '<option value="">-- Select Course --</option>';
+                filterCourse.innerHTML = '<option value="">-- View materials for course --</option>';
+
+                courses.forEach(c => {
+                    courseSelect.innerHTML += `<option value="${c.id}">${c.name}</option>`;
+                    filterCourse.innerHTML += `<option value="${c.id}">${c.name}</option>`;
+                });
+            } catch (err) { console.error(err); }
+        }
+
+        // 3. Load Materials for a specific course
+        document.getElementById('filterCourse').addEventListener('change', async (e) => {
+            const courseId = e.target.value;
+            const list = document.getElementById('materialsList');
+            if (!courseId) return list.innerHTML = '<p>Select a course above.</p>';
+
+            try {
+                const response = await fetch(`http://localhost:3000/api/materials/${courseId}`);
+                const materials = await response.json();
+                
+                list.innerHTML = '';
+                if (materials.length === 0) return list.innerHTML = '<p>No materials uploaded yet.</p>';
+
+                materials.forEach(m => {
+                    const isLink = m.type === 'link';
+                    const badge = isLink ? '<span class="badge bg-orange">Link</span>' : '<span class="badge bg-blue">File</span>';
+                    // If it's a file, we point to our public/uploads/ folder!
+                    const href = isLink ? m.file_path : `../../uploads/${m.file_path}`;
+
+                    list.innerHTML += `
+                        <li class="material-item">
+                            <div>
+                                <strong>${m.title}</strong> ${badge} <br>
+                                <small style="color: #666;">Uploaded: ${new Date(m.upload_date).toLocaleDateString()}</small>
+                            </div>
+                            <a href="${href}" target="_blank" style="padding: 8px 15px; background: #007bff; color: white; text-decoration: none; border-radius: 4px;">View</a>
+                        </li>
+                    `;
+                });
+            } catch (err) { console.error(err); }
+        });
+
+        // 4. Handle Form Submission
+        document.getElementById('uploadForm').addEventListener('submit', async (e) => {
+            e.preventDefault();
+            const msg = document.getElementById('message');
+            msg.textContent = 'Uploading...';
+
+            const type = typeSelect.value;
+            
+            // WE MUST USE FormData FOR FILES!
+            const formData = new FormData();
+            formData.append('course_id', document.getElementById('courseSelect').value);
+            formData.append('title', document.getElementById('title').value);
+            formData.append('type', type);
+
+            if (type === 'link') {
+                formData.append('linkUrl', document.getElementById('linkUrl').value);
+            } else {
+                const fileInput = document.getElementById('materialFile');
+                if (fileInput.files.length > 0) {
+                    formData.append('materialFile', fileInput.files[0]);
+                }
+            }
+
+            try {
+                const res = await fetch('http://localhost:3000/api/materials/upload', {
+                    method: 'POST',
+                    // Note: We do NOT set 'Content-Type': 'application/json' here!
+                    body: formData
+                });
+                
+                const result = await res.json();
+                if (res.ok) {
+                    msg.textContent = '✅ ' + result.message;
+                    msg.style.color = 'green';
+                    document.getElementById('uploadForm').reset();
+                    linkGroup.style.display = 'block';
+                    fileGroup.style.display = 'none';
+                } else {
+                    msg.textContent = '❌ ' + result.error;
+                    msg.style.color = 'red';
+                }
+            } catch (err) { 
+                msg.textContent = '❌ Server Error'; 
+                msg.style.color = 'red';
+            }
+        });
+
+        loadCourses();
+    </script>
+</body>
+</html>

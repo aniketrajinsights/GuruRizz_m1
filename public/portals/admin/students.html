@@ -1,0 +1,363 @@
+<!-- <!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Manage Students - Gururiz</title>
+    <link rel="stylesheet" href="../../assets/css/style.css">
+    <style>
+        body { margin: 0; font-family: sans-serif; display: flex; height: 100vh; background-color: #f4f4f4; }
+        .sidebar { width: 250px; background-color: #343a40; color: white; display: flex; flex-direction: column; }
+        .sidebar h2 { text-align: center; padding: 20px 0; border-bottom: 1px solid #4b545c; margin: 0; }
+        .sidebar a { padding: 15px 20px; color: #c2c7d0; text-decoration: none; display: block; }
+        .sidebar a:hover { background-color: #495057; color: white; }
+        .sidebar a.active { background-color: #007bff; color: white; }
+        .content { flex: 1; padding: 20px; overflow-y: auto; }
+        
+        /* Form Styles */
+        .card { background: white; padding: 20px; border-radius: 5px; box-shadow: 0 2px 4px rgba(0,0,0,0.1); max-width: 500px; margin-bottom: 20px; }
+        input, select { width: 100%; padding: 10px; margin: 10px 0; border: 1px solid #ddd; border-radius: 4px; box-sizing: border-box; }
+        button { width: 100%; padding: 10px; background-color: #28a745; color: white; border: none; border-radius: 4px; cursor: pointer; }
+        button:hover { background-color: #218838; }
+        .message { margin-top: 10px; text-align: center; font-size: 14px; }
+    </style>
+</head>
+<body>
+
+    <div class="sidebar">
+        <h2>Gururiz Admin</h2>
+        <a href="dashboard.html">🏠 Dashboard</a>
+        <a href="students.html" class="active">🎓 Students</a>
+        <a href="courses.html">📚 Courses</a>
+        <a href="attendance.html">📅 Attendance</a>
+        <a href="../../auth/login.html" onclick="localStorage.clear()">🚪 Logout</a>
+    </div>
+
+    <div class="content">
+        <h2>Manage Students</h2>
+        
+        <div class="card">
+            <h3>Register New Student</h3>
+            <form id="addStudentForm">
+                <input type="text" id="name" placeholder="Student Name" required>
+                <input type="text" id="roll_number" placeholder="Roll Number (e.g. 2024-001)" required>
+                <input type="tel" id="mobile" placeholder="Mobile Number (Login ID)" required>
+                <input type="password" id="password" placeholder="Password" required>
+                
+                <label>Assign Course:</label>
+                <select id="courseSelect" required>
+                    <option value="">Loading courses...</option>
+                </select>
+
+                <button type="submit">Register Student</button>
+            </form>
+            <div id="message" class="message"></div>
+        </div>
+    </div>
+
+    <script>
+        const user = JSON.parse(localStorage.getItem('user'));
+        if (!user || user.role !== 'admin') window.location.href = '../../auth/login.html';
+
+        // 1. Load Courses into the Dropdown
+        async function loadCourses() {
+            const courseSelect = document.getElementById('courseSelect');
+            try {
+                const response = await fetch(`http://localhost:3000/api/courses/${user.institute_id}`);
+                const courses = await response.json();
+                
+                courseSelect.innerHTML = '<option value="">-- Select a Course --</option>';
+                courses.forEach(course => {
+                    // We value stores the ID, but the text shows the Name
+                    const option = document.createElement('option');
+                    option.value = course.id; 
+                    option.textContent = `${course.name} (₹${course.fees})`;
+                    courseSelect.appendChild(option);
+                });
+            } catch (error) {
+                console.error(error);
+                courseSelect.innerHTML = '<option value="">Error loading courses</option>';
+            }
+        }
+        
+        // Run immediately
+        loadCourses();
+
+        // 2. Handle Registration
+        document.getElementById('addStudentForm').addEventListener('submit', async (e) => {
+            e.preventDefault();
+            const messageDiv = document.getElementById('message');
+
+            const data = {
+                institute_id: user.institute_id,
+                name: document.getElementById('name').value,
+                roll_number: document.getElementById('roll_number').value,
+                mobile: document.getElementById('mobile').value,
+                password: document.getElementById('password').value,
+                // We don't actually use course_id in the student table yet, 
+                // but we might want to link them later!
+                course_id: document.getElementById('courseSelect').value
+            };
+
+            try {
+                const response = await fetch('http://localhost:3000/api/students/add', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify(data)
+                });
+                const result = await response.json();
+                
+                if (response.ok) {
+                    messageDiv.textContent = '✅ ' + result.message;
+                    messageDiv.style.color = 'green';
+                    document.getElementById('addStudentForm').reset();
+                    loadCourses(); // Reload dropdown
+                } else {
+                    messageDiv.textContent = '❌ ' + result.error;
+                    messageDiv.style.color = 'red';
+                }
+            } catch (error) {
+                messageDiv.textContent = '❌ Server Error';
+            }
+        });
+    </script>
+</body>
+</html> -->
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Manage Students - Gururiz</title>
+    <link rel="stylesheet" href="../../assets/css/style.css">
+    <style>
+        body { margin: 0; font-family: sans-serif; display: flex; height: 100vh; background-color: #f4f4f4; }
+        .sidebar { width: 250px; background-color: #343a40; color: white; display: flex; flex-direction: column; }
+        .sidebar h2 { text-align: center; padding: 20px 0; border-bottom: 1px solid #4b545c; margin: 0; }
+        .sidebar a { padding: 15px 20px; color: #c2c7d0; text-decoration: none; display: block; }
+        .sidebar a:hover { background-color: #495057; color: white; }
+        .sidebar a.active { background-color: #007bff; color: white; }
+        .content { flex: 1; padding: 20px; overflow-y: auto; }
+        
+        /* Card & Form Styles */
+        .card { background: white; padding: 20px; border-radius: 5px; box-shadow: 0 2px 4px rgba(0,0,0,0.1); margin-bottom: 20px; }
+        input, select { padding: 10px; border: 1px solid #ddd; border-radius: 4px; box-sizing: border-box; }
+        .row { display: flex; gap: 10px; }
+        .row input, .row select { flex: 1; }
+        
+        button { padding: 10px 15px; background-color: #28a745; color: white; border: none; border-radius: 4px; cursor: pointer; }
+        button.blue { background-color: #007bff; }
+        button:hover { opacity: 0.9; }
+
+        /* Table Styles */
+        table { width: 100%; border-collapse: collapse; margin-top: 15px; }
+        th, td { text-align: left; padding: 12px; border-bottom: 1px solid #ddd; }
+        th { background-color: #f8f9fa; color: #333; }
+    </style>
+</head>
+<body>
+
+    <div class="sidebar">
+        <h2>Gururiz Admin</h2>
+        <a href="dashboard.html">🏠 Dashboard</a>
+        <a href="students.html" class="active">🎓 Students</a>
+        <a href="courses.html">📚 Courses</a>
+        <a href="attendance.html">📅 Attendance</a>
+        <a href="../../auth/login.html" onclick="localStorage.clear()">🚪 Logout</a>
+    </div>
+
+    <div class="content">
+        <h2>Manage Students</h2>
+
+        <div class="card">
+            <h3>🔍 Find Students</h3>
+            <div class="row">
+                <input type="text" id="searchInput" placeholder="Search by Name, Mobile or Roll No...">
+                <select id="filterCourse">
+                    <option value="">All Courses</option>
+                    </select>
+                <button class="blue" onclick="searchStudents()">Search</button>
+            </div>
+        </div>
+        
+        <div class="card">
+            <h3>Student List</h3>
+            <table id="studentTable">
+                <thead>
+                    <tr>
+                        <th>Roll No</th>
+                        <th>Name</th>
+                        <th>Course</th>
+                        <th>Mobile</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    </tbody>
+            </table>
+        </div>
+
+        <div class="card">
+            <h3>➕ Register New Student</h3>
+            <form id="addStudentForm">
+                <!-- <div class="row">
+                    <input type="text" id="name" placeholder="Student Name" required>
+                    <input type="text" id="roll_number" placeholder="Roll No" required>
+                </div>
+                <div class="row">
+                    <input type="tel" id="mobile" placeholder="Mobile" required>
+                    <input type="password" id="password" placeholder="Password" required>
+                </div>
+                <select id="courseSelect" required style="width:100%; margin-top:10px;">
+                    <option value="">Loading courses...</option>
+                </select>
+                <button type="submit" style="margin-top:10px; width:100%;">Register Student</button>
+            </form> -->
+            <form id="addStudentForm">
+                <h4 style="margin-bottom: 5px; color: #007bff;">Student Details</h4>
+                <div class="row">
+                    <input type="text" id="name" placeholder="Student Name" required>
+                    <input type="text" id="roll_number" placeholder="Roll No" required>
+                </div>
+                <div class="row">
+                    <input type="tel" id="mobile" placeholder="Student Mobile (Login)" required>
+                    <input type="password" id="password" placeholder="Student Password" required>
+                </div>
+                <select id="courseSelect" required style="width:100%; margin-top:10px; margin-bottom: 20px;">
+                    <option value="">Loading courses...</option>
+                </select>
+
+                <h4 style="margin-bottom: 5px; color: #28a745;">Parent Details</h4>
+                <div class="row">
+                    <input type="text" id="parentName" placeholder="Parent Name" required>
+                </div>
+                <div class="row">
+                    <input type="tel" id="parentMobile" placeholder="Parent Mobile (Login)" required>
+                    <input type="password" id="parentPassword" placeholder="Parent Password" required>
+                </div>
+
+                <button type="submit" style="margin-top:15px; width:100%;">Register Student & Parent</button>
+            </form>
+            <div id="message" style="margin-top:10px; text-align:center;"></div>
+        </div>
+    </div>
+
+    <script>
+        const user = JSON.parse(localStorage.getItem('user'));
+        if (!user || user.role !== 'admin') window.location.href = '../../auth/login.html';
+
+        // 1. Load Courses into BOTH dropdowns (Filter & Register)
+        async function loadCourses() {
+            try {
+                const response = await fetch(`http://localhost:3000/api/courses/${user.institute_id}`);
+                const courses = await response.json();
+                
+                const filterSelect = document.getElementById('filterCourse');
+                const registerSelect = document.getElementById('courseSelect');
+
+                // Clear and Add Default Option
+                filterSelect.innerHTML = '<option value="">All Courses</option>';
+                registerSelect.innerHTML = '<option value="">-- Select Course --</option>';
+
+                courses.forEach(c => {
+                    const opt1 = document.createElement('option');
+                    opt1.value = c.id; opt1.textContent = c.name;
+                    filterSelect.appendChild(opt1);
+
+                    const opt2 = document.createElement('option');
+                    opt2.value = c.id; opt2.textContent = c.name;
+                    registerSelect.appendChild(opt2);
+                });
+            } catch (err) { console.error(err); }
+        }
+        
+        // 2. Search Students Function
+        async function searchStudents() {
+            const query = document.getElementById('searchInput').value;
+            const courseId = document.getElementById('filterCourse').value;
+            const tbody = document.querySelector('#studentTable tbody');
+
+            tbody.innerHTML = '<tr><td colspan="4">Loading...</td></tr>';
+
+            try {
+                // Call our new Smart Search API
+                const url = `http://localhost:3000/api/students/search?institute_id=${user.institute_id}&query=${query}&course_id=${courseId}`;
+                const response = await fetch(url);
+                const students = await response.json();
+
+                tbody.innerHTML = ''; // Clear loading message
+
+                if (students.length === 0) {
+                    tbody.innerHTML = '<tr><td colspan="4" style="text-align:center">No students found</td></tr>';
+                    return;
+                }
+
+                students.forEach(s => {
+                    const tr = document.createElement('tr');
+                    tr.innerHTML = `
+                        <td>${s.roll_number}</td>
+                        <td><strong>${s.name}</strong></td>
+                        <td>${s.course_name || '-'}</td>
+                        <td>${s.mobile}</td>
+                    `;
+                    tbody.appendChild(tr);
+                });
+
+            } catch (err) { console.error(err); }
+        }
+
+        // 3. Handle Registration
+        document.getElementById('addStudentForm').addEventListener('submit', async (e) => {
+            e.preventDefault();
+            const msg = document.getElementById('message');
+
+            // const data = {
+            //     institute_id: user.institute_id,
+            //     name: document.getElementById('name').value,
+            //     roll_number: document.getElementById('roll_number').value,
+            //     mobile: document.getElementById('mobile').value,
+            //     password: document.getElementById('password').value,
+            //     course_id: document.getElementById('courseSelect').value
+            // };
+            const data = {
+                institute_id: user.institute_id,
+                course_id: document.getElementById('courseSelect').value,
+                
+                // Student info
+                name: document.getElementById('name').value,
+                roll_number: document.getElementById('roll_number').value,
+                mobile: document.getElementById('mobile').value,
+                password: document.getElementById('password').value,
+                
+                // Parent info
+                parent_name: document.getElementById('parentName').value,
+                parent_mobile: document.getElementById('parentMobile').value,
+                parent_password: document.getElementById('parentPassword').value
+            };
+
+            try {
+                const res = await fetch('http://localhost:3000/api/students/add', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify(data)
+                });
+                const result = await res.json();
+                
+                if (res.ok) {
+                    msg.textContent = '✅ Registered!';
+                    msg.style.color = 'green';
+                    document.getElementById('addStudentForm').reset();
+                    searchStudents(); // Refresh the list automatically!
+                } else {
+                    msg.textContent = '❌ ' + result.error;
+                    msg.style.color = 'red';
+                }
+            } catch (err) { msg.textContent = '❌ Error'; }
+        });
+
+        // Initial Load
+        loadCourses();
+        searchStudents(); // Load everyone initially
+    </script>
+</body>
+</html>
