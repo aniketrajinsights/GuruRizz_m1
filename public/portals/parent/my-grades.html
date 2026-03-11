@@ -1,0 +1,123 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Parent Grades - GuruRizz</title>
+    <link rel="stylesheet" href="../../assets/css/style.css" />
+    <link rel="stylesheet" href="/styles/theme.css" />
+    <style>
+      .grade-badge {
+        display: inline-flex;
+        align-items: center;
+        padding: 4px 10px;
+        border-radius: 999px;
+        font-size: 12px;
+        font-weight: 600;
+      }
+
+      .grade-pass {
+        background: rgba(74, 198, 141, 0.2);
+        color: #d6f7e6;
+      }
+
+      .grade-fail {
+        background: rgba(245, 108, 108, 0.2);
+        color: #ffd2d2;
+      }
+
+      .empty-grade {
+        text-align: center;
+        padding: var(--space-6);
+      }
+    </style>
+  </head>
+  <body>
+    <div class="sidebar"></div>
+
+    <div class="content">
+      <header class="page-header">
+        <h2>Child Performance</h2>
+      </header>
+
+      <main class="page-body">
+        <div class="card">
+          <h3>Exam Grades</h3>
+          <table style="margin-top: var(--space-4)">
+            <thead>
+              <tr>
+                <th>Date</th>
+                <th>Subject</th>
+                <th>Test Name</th>
+                <th>Score</th>
+                <th>Percentage</th>
+                <th>Status</th>
+              </tr>
+            </thead>
+            <tbody id="gradesTableBody">
+              <tr>
+                <td colspan="6" class="empty-grade">Loading grades...</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </main>
+    </div>
+
+    <script type="module">
+      import { API_BASE } from "/config/api.js";
+      import { initPortalShell } from "/src/portal-shell.js";
+
+      initPortalShell();
+
+      const user = JSON.parse(localStorage.getItem("user"));
+      if (!user || user.role !== "parent") {
+        window.location.href = "../../auth/login.html";
+      }
+
+      const gradesTableBody = document.getElementById("gradesTableBody");
+
+      function renderGrades(grades) {
+        if (!Array.isArray(grades) || grades.length === 0) {
+          gradesTableBody.innerHTML = '<tr><td colspan="6" class="empty-grade">No grades posted yet.</td></tr>';
+          return;
+        }
+
+        gradesTableBody.innerHTML = "";
+
+        grades.forEach((grade) => {
+          const percentage = ((grade.marks_obtained / grade.max_marks) * 100).toFixed(1);
+          const isPass = Number(percentage) >= 40;
+          const badgeClass = isPass ? "grade-pass" : "grade-fail";
+          const badgeText = isPass ? "Pass" : "Fail";
+          const date = new Date(grade.test_date).toLocaleDateString();
+
+          gradesTableBody.insertAdjacentHTML(
+            "beforeend",
+            `<tr>
+              <td>${date}</td>
+              <td>${grade.course_name}</td>
+              <td>${grade.test_name}</td>
+              <td>${grade.marks_obtained} / ${grade.max_marks}</td>
+              <td><strong>${percentage}%</strong></td>
+              <td><span class="grade-badge ${badgeClass}">${badgeText}</span></td>
+            </tr>`,
+          );
+        });
+      }
+
+      async function loadGrades() {
+        try {
+          const response = await fetch(`${API_BASE}/api/marks/parent/${user.id}`);
+          const grades = await response.json();
+          renderGrades(grades);
+        } catch (error) {
+          console.error("Error loading grades", error);
+          gradesTableBody.innerHTML = '<tr><td colspan="6" class="empty-grade">Unable to load grades.</td></tr>';
+        }
+      }
+
+      loadGrades();
+    </script>
+  </body>
+</html>

@@ -1,387 +1,254 @@
-<!-- <!DOCTYPE html>
+<!doctype html>
 <html lang="en">
-<head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Fee Management - Gururiz</title>
-    <link rel="stylesheet" href="../../assets/css/style.css">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Admin Fees - GuruRizz</title>
+    <link rel="stylesheet" href="../../assets/css/style.css" />
+    <link rel="stylesheet" href="/styles/theme.css" />
     <style>
-        body { margin: 0; font-family: sans-serif; display: flex; height: 100vh; background-color: #f4f4f4; }
-        .sidebar { width: 250px; background-color: #343a40; color: white; display: flex; flex-direction: column; }
-        .sidebar h2 { text-align: center; padding: 20px 0; border-bottom: 1px solid #4b545c; margin: 0; }
-        .sidebar a { padding: 15px 20px; color: #c2c7d0; text-decoration: none; display: block; }
-        .sidebar a:hover { background-color: #495057; color: white; }
-        .sidebar a.active { background-color: #007bff; color: white; }
-        .content { flex: 1; padding: 20px; overflow-y: auto; }
-        
-        .card { background: white; padding: 20px; border-radius: 5px; box-shadow: 0 2px 4px rgba(0,0,0,0.1); margin-bottom: 20px; }
-        .row { display: flex; gap: 10px; margin-bottom: 10px; }
-        input, select { flex: 1; padding: 10px; border: 1px solid #ddd; border-radius: 4px; }
-        button { width: 100%; padding: 10px; background-color: #28a745; color: white; border: none; border-radius: 4px; cursor: pointer; }
-        
-        table { width: 100%; border-collapse: collapse; margin-top: 15px; }
-        th, td { text-align: left; padding: 12px; border-bottom: 1px solid #ddd; }
-        th { background-color: #f8f9fa; }
-        .badge { padding: 5px 10px; border-radius: 12px; font-size: 12px; font-weight: bold; color: white; }
-        .paid { background-color: #28a745; }
-        .pending { background-color: #dc3545; }
-    </style>
-</head>
-<body>
+      .form-grid,
+      .filter-row {
+        display: flex;
+        gap: var(--space-4);
+        flex-wrap: wrap;
+      }
 
-    <div class="sidebar">
-        <h2>Gururiz Admin</h2>
-        <a href="dashboard.html">🏠 Dashboard</a>
-        <a href="students.html">🎓 Students</a>
-        <a href="courses.html">📚 Courses</a>
-        <a href="attendance.html">📅 Attendance</a>
-        <a href="fees.html" class="active">💰 Fees</a>
-        <a href="../../auth/login.html" onclick="localStorage.clear()">🚪 Logout</a>
-    </div>
+      .form-grid > * {
+        flex: 1;
+        min-width: 180px;
+      }
+
+      .filter-row {
+        margin: var(--space-4) 0;
+      }
+
+      .filter-row > * {
+        flex: 1;
+        min-width: 200px;
+      }
+
+      .status-badge {
+        display: inline-flex;
+        align-items: center;
+        padding: 4px 10px;
+        border-radius: 999px;
+        font-size: 12px;
+        font-weight: 600;
+      }
+
+      .status-paid {
+        background: rgba(74, 198, 141, 0.2);
+        color: #cff5e3;
+      }
+
+      .status-pending {
+        background: rgba(245, 108, 108, 0.2);
+        color: #ffd2d2;
+      }
+
+      .amount-paid {
+        color: #ccf5e1;
+        font-weight: 600;
+      }
+
+      .amount-due {
+        color: #ffd0d0;
+        font-weight: 600;
+      }
+
+      .helper-text {
+        margin-top: var(--space-3);
+      }
+    </style>
+  </head>
+  <body>
+    <div class="sidebar"></div>
 
     <div class="content">
+      <header class="page-header">
         <h2>Fee Management</h2>
+      </header>
 
+      <main class="page-body">
         <div class="card">
-            <h3>💳 Record a Payment</h3>
-            <form id="paymentForm">
-                <div class="row">
-                    <select id="studentSelect" required>
-                        <option value="">Loading students...</option>
-                    </select>
-                    <input type="number" id="amount" placeholder="Amount Paid (₹)" required>
-                </div>
-                <div class="row">
-                    <input type="date" id="payDate" required>
-                    <input type="text" id="remarks" placeholder="Remarks (e.g. Cash, Jan Installment)">
-                </div>
-                <button type="submit">Save Payment</button>
-            </form>
-            <p id="message" style="text-align: center; margin-top: 10px;"></p>
-        </div>
-
-        <div class="card">
-            <h3>📊 Student Fee Status</h3>
-            <table>
-                <thead>
-                    <tr>
-                        <th>Name</th>
-                        <th>Course</th>
-                        <th>Total Fee</th>
-                        <th>Paid So Far</th>
-                        <th>Remaining Due</th>
-                        <th>Status</th>
-                    </tr>
-                </thead>
-                <tbody id="feeTableBody">
-                    </tbody>
-            </table>
-        </div>
-    </div>
-
-    <script>
-        const user = JSON.parse(localStorage.getItem('user'));
-        if (!user || user.role !== 'admin') window.location.href = '../../auth/login.html';
-
-        document.getElementById('payDate').valueAsDate = new Date();
-
-        // 1. Load Fee Status and Populate Dropdown
-        async function loadFeeData() {
-            try {
-                const response = await fetch(`http://localhost:3000/api/fees/status/${user.institute_id}`);
-                const data = await response.json();
-                
-                const tableBody = document.getElementById('feeTableBody');
-                const studentSelect = document.getElementById('studentSelect');
-                
-                tableBody.innerHTML = '';
-                studentSelect.innerHTML = '<option value="">-- Select Student --</option>';
-
-                data.forEach(row => {
-                    // Populate Table
-                    const tr = document.createElement('tr');
-                    const badgeClass = row.status === 'Paid' ? 'paid' : 'pending';
-                    
-                    tr.innerHTML = `
-                        <td><strong>${row.name}</strong><br><small>${row.mobile}</small></td>
-                        <td>${row.course_name}</td>
-                        <td>₹${row.total_fee}</td>
-                        <td style="color: green;">₹${row.total_paid}</td>
-                        <td style="color: red; font-weight: bold;">₹${row.remaining_due}</td>
-                        <td><span class="badge ${badgeClass}">${row.status}</span></td>
-                    `;
-                    tableBody.appendChild(tr);
-
-                    // Populate Dropdown (Only if they still owe money)
-                    if (row.remaining_due > 0) {
-                        const opt = document.createElement('option');
-                        opt.value = row.student_id;
-                        opt.textContent = `${row.name} (Owes: ₹${row.remaining_due})`;
-                        studentSelect.appendChild(opt);
-                    }
-                });
-            } catch (err) { console.error(err); }
-        }
-
-        // 2. Handle Payment Submission
-        document.getElementById('paymentForm').addEventListener('submit', async (e) => {
-            e.preventDefault();
-            const msg = document.getElementById('message');
-
-            const payload = {
-                student_id: document.getElementById('studentSelect').value,
-                amount: document.getElementById('amount').value,
-                date: document.getElementById('payDate').value,
-                remarks: document.getElementById('remarks').value
-            };
-
-            try {
-                const res = await fetch('http://localhost:3000/api/fees/pay', {
-                    method: 'POST',
-                    headers: { 'Content-Type': 'application/json' },
-                    body: JSON.stringify(payload)
-                });
-                
-                if (res.ok) {
-                    msg.textContent = '✅ Payment Saved!';
-                    msg.style.color = 'green';
-                    document.getElementById('amount').value = ''; // Clear amount
-                    document.getElementById('remarks').value = ''; // Clear remarks
-                    loadFeeData(); // Refresh table instantly!
-                } else {
-                    const errorData = await res.json();
-                    msg.textContent = '❌ ' + errorData.error;
-                    msg.style.color = 'red';
-                }
-            } catch (err) { msg.textContent = '❌ Server Error'; }
-        });
-
-        // Run on startup
-        loadFeeData();
-    </script>
-</body>
-</html> -->
-
-
-
-<!DOCTYPE html>
-<html lang="en">
-<head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Fee Management - Gururiz</title>
-    <link rel="stylesheet" href="../../assets/css/style.css">
-    <style>
-        body { margin: 0; font-family: sans-serif; display: flex; height: 100vh; background-color: #f4f4f4; }
-        .sidebar { width: 250px; background-color: #343a40; color: white; display: flex; flex-direction: column; }
-        .sidebar h2 { text-align: center; padding: 20px 0; border-bottom: 1px solid #4b545c; margin: 0; }
-        .sidebar a { padding: 15px 20px; color: #c2c7d0; text-decoration: none; display: block; }
-        .sidebar a:hover { background-color: #495057; color: white; }
-        .sidebar a.active { background-color: #007bff; color: white; }
-        .content { flex: 1; padding: 20px; overflow-y: auto; }
-        
-        .card { background: white; padding: 20px; border-radius: 5px; box-shadow: 0 2px 4px rgba(0,0,0,0.1); margin-bottom: 20px; }
-        .row { display: flex; gap: 10px; margin-bottom: 10px; }
-        input, select { flex: 1; padding: 10px; border: 1px solid #ddd; border-radius: 4px; }
-        button { width: 100%; padding: 10px; background-color: #28a745; color: white; border: none; border-radius: 4px; cursor: pointer; }
-        button:hover { opacity: 0.9; }
-        
-        table { width: 100%; border-collapse: collapse; margin-top: 15px; }
-        th, td { text-align: left; padding: 12px; border-bottom: 1px solid #ddd; }
-        th { background-color: #f8f9fa; }
-        .badge { padding: 5px 10px; border-radius: 12px; font-size: 12px; font-weight: bold; color: white; }
-        .paid { background-color: #28a745; }
-        .pending { background-color: #dc3545; }
-        
-        /* Filter Section Styles */
-        .filter-section { display: flex; gap: 15px; margin-bottom: 15px; background: #f8f9fa; padding: 15px; border-radius: 5px; border: 1px solid #eee; }
-    </style>
-</head>
-<body>
-
-    <div class="sidebar">
-        <h2>Gururiz Admin</h2>
-        <a href="dashboard.html">🏠 Dashboard</a>
-        <a href="students.html">🎓 Students</a>
-        <a href="courses.html">📚 Courses</a>
-        <a href="attendance.html">📅 Attendance</a>
-        <a href="fees.html" class="active">💰 Fees</a>
-        <a href="../../auth/login.html" onclick="localStorage.clear()">🚪 Logout</a>
-    </div>
-
-    <div class="content">
-        <h2>Fee Management</h2>
-
-        <div class="card">
-            <h3>💳 Record a Payment</h3>
-            <form id="paymentForm">
-                <div class="row">
-                    <select id="studentSelect" required>
-                        <option value="">Loading students...</option>
-                    </select>
-                    <input type="number" id="amount" placeholder="Amount Paid (₹)" required>
-                </div>
-                <div class="row">
-                    <input type="date" id="payDate" required>
-                    <input type="text" id="remarks" placeholder="Remarks (e.g. Cash, Jan Installment)">
-                </div>
-                <button type="submit">Save Payment</button>
-            </form>
-            <p id="message" style="text-align: center; margin-top: 10px;"></p>
-        </div>
-
-        <div class="card">
-            <h3>📊 Student Fee Status</h3>
-            
-            <div class="filter-section">
-                <input type="text" id="searchFee" placeholder="🔍 Search student by name..." style="flex: 2;">
-                <select id="courseFilter" style="flex: 1;">
-                    <option value="">All Courses</option>
-                    </select>
+          <h3>Record a Payment</h3>
+          <form id="paymentForm" style="margin-top: var(--space-4)">
+            <div class="form-grid">
+              <select id="studentSelect" required>
+                <option value="">Loading students...</option>
+              </select>
+              <input type="number" id="amount" placeholder="Amount Paid (₹)" required />
             </div>
-
-            <table>
-                <thead>
-                    <tr>
-                        <th>Name</th>
-                        <th>Course</th>
-                        <th>Total Fee</th>
-                        <th>Paid So Far</th>
-                        <th>Remaining Due</th>
-                        <th>Status</th>
-                    </tr>
-                </thead>
-                <tbody id="feeTableBody">
-                    </tbody>
-            </table>
+            <div class="form-grid">
+              <input type="date" id="payDate" required />
+              <input type="text" id="remarks" placeholder="Remarks" />
+            </div>
+            <button class="btn-primary" type="submit">Save Payment</button>
+          </form>
+          <p id="message" class="helper-text"></p>
         </div>
+
+        <div class="card">
+          <h3>Student Fee Status</h3>
+
+          <div class="filter-row">
+            <input type="text" id="searchFee" placeholder="Search student name..." />
+            <select id="courseFilter">
+              <option value="">All Courses</option>
+            </select>
+          </div>
+
+          <table>
+            <thead>
+              <tr>
+                <th>Name</th>
+                <th>Course</th>
+                <th>Total Fee</th>
+                <th>Paid</th>
+                <th>Due</th>
+                <th>Status</th>
+              </tr>
+            </thead>
+            <tbody id="feeTableBody">
+              <tr>
+                <td colspan="6">Loading fee data...</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </main>
     </div>
 
-    <script>
-        const user = JSON.parse(localStorage.getItem('user'));
-        if (!user || user.role !== 'admin') window.location.href = '../../auth/login.html';
+    <script type="module">
+      import { API_BASE } from "/config/api.js";
+      import { initPortalShell } from "/src/portal-shell.js";
 
-        document.getElementById('payDate').valueAsDate = new Date();
+      initPortalShell();
 
-        // 1. Load Fee Status, Populate Dropdown, and Build Table
-        async function loadFeeData() {
-            try {
-                const response = await fetch(`http://localhost:3000/api/fees/status/${user.institute_id}`);
-                const data = await response.json();
-                
-                const tableBody = document.getElementById('feeTableBody');
-                const studentSelect = document.getElementById('studentSelect');
-                const courseFilter = document.getElementById('courseFilter');
-                
-                tableBody.innerHTML = '';
-                studentSelect.innerHTML = '<option value="">-- Select Student --</option>';
-                
-                // Keep track of unique courses for the filter dropdown
-                const uniqueCourses = new Set();
+      const user = JSON.parse(localStorage.getItem("user"));
+      if (!user || user.role !== "admin") {
+        window.location.href = "../../auth/login.html";
+      }
 
-                data.forEach(row => {
-                    uniqueCourses.add(row.course_name);
+      const paymentForm = document.getElementById("paymentForm");
+      const payDate = document.getElementById("payDate");
+      const studentSelect = document.getElementById("studentSelect");
+      const message = document.getElementById("message");
+      const feeTableBody = document.getElementById("feeTableBody");
+      const searchFee = document.getElementById("searchFee");
+      const courseFilter = document.getElementById("courseFilter");
 
-                    // A. Populate Table
-                    const tr = document.createElement('tr');
-                    const badgeClass = row.status === 'Paid' ? 'paid' : 'pending';
-                    
-                    // Add data attributes so our search function can easily read them!
-                    tr.setAttribute('data-name', row.name.toLowerCase());
-                    tr.setAttribute('data-course', row.course_name);
-                    
-                    tr.innerHTML = `
-                        <td><strong>${row.name}</strong><br><small>${row.mobile}</small></td>
-                        <td>${row.course_name}</td>
-                        <td>₹${row.total_fee}</td>
-                        <td style="color: green;">₹${row.total_paid}</td>
-                        <td style="color: red; font-weight: bold;">₹${row.remaining_due}</td>
-                        <td><span class="badge ${badgeClass}">${row.status}</span></td>
-                    `;
-                    tableBody.appendChild(tr);
+      payDate.valueAsDate = new Date();
 
-                    // B. Populate Payment Dropdown (Only if they still owe money)
-                    if (row.remaining_due > 0) {
-                        const opt = document.createElement('option');
-                        opt.value = row.student_id;
-                        opt.textContent = `${row.name} (Owes: ₹${row.remaining_due})`;
-                        studentSelect.appendChild(opt);
-                    }
-                });
+      function setMessage(text, isError = false) {
+        message.textContent = text;
+        message.style.color = isError ? "#ffd2d2" : "#ccf5e1";
+      }
 
-                // C. Populate Course Filter Dropdown
-                courseFilter.innerHTML = '<option value="">All Courses</option>';
-                uniqueCourses.forEach(course => {
-                    const opt = document.createElement('option');
-                    opt.value = course;
-                    opt.textContent = course;
-                    courseFilter.appendChild(opt);
-                });
-
-            } catch (err) { console.error(err); }
+      function renderTable(data) {
+        if (!Array.isArray(data) || data.length === 0) {
+          feeTableBody.innerHTML = '<tr><td colspan="6">No fee records found.</td></tr>';
+          return;
         }
 
-        // 2. NEW: Client-Side Search and Filter Logic 🔍
-        function filterFeeTable() {
-            const searchQuery = document.getElementById('searchFee').value.toLowerCase();
-            const selectedCourse = document.getElementById('courseFilter').value;
-            const rows = document.querySelectorAll('#feeTableBody tr');
+        feeTableBody.innerHTML = "";
+        const uniqueCourses = new Set();
 
-            rows.forEach(row => {
-                const name = row.getAttribute('data-name');
-                const course = row.getAttribute('data-course');
+        studentSelect.innerHTML = '<option value="">Select Student</option>';
 
-                // Check if the row matches the search text AND the selected course
-                const matchesName = name.includes(searchQuery);
-                const matchesCourse = selectedCourse === "" || course === selectedCourse;
+        data.forEach((row) => {
+          uniqueCourses.add(row.course_name);
 
-                if (matchesName && matchesCourse) {
-                    row.style.display = ''; // Show
-                } else {
-                    row.style.display = 'none'; // Hide
-                }
-            });
-        }
+          const statusClass = row.status === "Paid" ? "status-paid" : "status-pending";
+          feeTableBody.insertAdjacentHTML(
+            "beforeend",
+            `<tr data-name="${row.name.toLowerCase()}" data-course="${row.course_name}">
+              <td><strong>${row.name}</strong><br /><small>${row.mobile}</small></td>
+              <td>${row.course_name}</td>
+              <td>₹${row.total_fee}</td>
+              <td class="amount-paid">₹${row.total_paid}</td>
+              <td class="amount-due">₹${row.remaining_due}</td>
+              <td><span class="status-badge ${statusClass}">${row.status}</span></td>
+            </tr>`,
+          );
 
-        // Listen for typing or dropdown changes
-        document.getElementById('searchFee').addEventListener('keyup', filterFeeTable);
-        document.getElementById('courseFilter').addEventListener('change', filterFeeTable);
-
-        // 3. Handle Payment Submission
-        document.getElementById('paymentForm').addEventListener('submit', async (e) => {
-            e.preventDefault();
-            const msg = document.getElementById('message');
-
-            const payload = {
-                student_id: document.getElementById('studentSelect').value,
-                amount: document.getElementById('amount').value,
-                date: document.getElementById('payDate').value,
-                remarks: document.getElementById('remarks').value
-            };
-
-            try {
-                const res = await fetch('http://localhost:3000/api/fees/pay', {
-                    method: 'POST',
-                    headers: { 'Content-Type': 'application/json' },
-                    body: JSON.stringify(payload)
-                });
-                
-                if (res.ok) {
-                    msg.textContent = '✅ Payment Saved!';
-                    msg.style.color = 'green';
-                    document.getElementById('amount').value = ''; 
-                    document.getElementById('remarks').value = ''; 
-                    loadFeeData(); // Refresh table instantly!
-                } else {
-                    const errorData = await res.json();
-                    msg.textContent = '❌ ' + errorData.error;
-                    msg.style.color = 'red';
-                }
-            } catch (err) { msg.textContent = '❌ Server Error'; }
+          if (row.remaining_due > 0) {
+            studentSelect.insertAdjacentHTML(
+              "beforeend",
+              `<option value="${row.student_id}">${row.name} (Due: ₹${row.remaining_due})</option>`,
+            );
+          }
         });
 
-        // Run on startup
-        loadFeeData();
+        courseFilter.innerHTML = '<option value="">All Courses</option>';
+        uniqueCourses.forEach((course) => {
+          courseFilter.insertAdjacentHTML("beforeend", `<option value="${course}">${course}</option>`);
+        });
+      }
+
+      function filterFeeTable() {
+        const query = searchFee.value.toLowerCase();
+        const selectedCourse = courseFilter.value;
+        const rows = feeTableBody.querySelectorAll("tr");
+
+        rows.forEach((row) => {
+          const name = row.dataset.name || "";
+          const course = row.dataset.course || "";
+          const matchesQuery = name.includes(query);
+          const matchesCourse = !selectedCourse || selectedCourse === course;
+          row.style.display = matchesQuery && matchesCourse ? "" : "none";
+        });
+      }
+
+      async function loadFeeData() {
+        try {
+          const response = await fetch(`${API_BASE}/api/fees/status/${user.institute_id}`);
+          const data = await response.json();
+          renderTable(data);
+        } catch (error) {
+          console.error("Failed to load fee data", error);
+          feeTableBody.innerHTML = '<tr><td colspan="6">Unable to load fee data.</td></tr>';
+        }
+      }
+
+      paymentForm.addEventListener("submit", async (event) => {
+        event.preventDefault();
+
+        const payload = {
+          student_id: studentSelect.value,
+          amount: document.getElementById("amount").value,
+          date: payDate.value,
+          remarks: document.getElementById("remarks").value,
+        };
+
+        try {
+          const response = await fetch(`${API_BASE}/api/fees/pay`, {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify(payload),
+          });
+
+          if (!response.ok) {
+            const errorData = await response.json();
+            setMessage(`❌ ${errorData.error || "Failed to save payment."}`, true);
+            return;
+          }
+
+          setMessage("✅ Payment saved successfully.");
+          document.getElementById("amount").value = "";
+          document.getElementById("remarks").value = "";
+          await loadFeeData();
+        } catch (error) {
+          console.error("Payment error", error);
+          setMessage("❌ Server error while saving payment.", true);
+        }
+      });
+
+      searchFee.addEventListener("input", filterFeeTable);
+      courseFilter.addEventListener("change", filterFeeTable);
+
+      loadFeeData();
     </script>
-</body>
+  </body>
 </html>

@@ -1,0 +1,327 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>My Schedule - Gururiz</title>
+    <link rel="stylesheet" href="../../assets/css/style.css" />
+    <script
+      src="https://unpkg.com/html5-qrcode"
+      type="text/javascript"
+    ></script>
+    <style>
+      body {
+        margin: 0;
+        font-family: sans-serif;
+        display: flex;
+        height: 100vh;
+        background-color: #f4f4f4;
+      }
+      .sidebar {
+        width: 250px;
+        background-color: #2c3e50;
+        color: white;
+        display: flex;
+        flex-direction: column;
+      }
+      .sidebar h2 {
+        text-align: center;
+        padding: 20px 0;
+        border-bottom: 1px solid #138496;
+        margin: 0;
+      }
+      .sidebar a {
+        padding: 15px 20px;
+        color: #e0f2f1;
+        text-decoration: none;
+        display: block;
+      }
+      .sidebar a:hover {
+        background-color: #138496;
+        color: white;
+      }
+      .sidebar a.active {
+        background-color: #0c5460;
+        color: white;
+      }
+      .content {
+        flex: 1;
+        padding: 20px;
+        overflow-y: auto;
+      }
+
+      .card {
+        background: white;
+        padding: 20px;
+        border-radius: 5px;
+        box-shadow: 0 2px 4px rgba(0, 0, 0, 0.1);
+        margin-bottom: 20px;
+      }
+      h3 {
+        color: #0c5460;
+        margin-top: 0;
+        border-bottom: 2px solid #17a2b8;
+        padding-bottom: 5px;
+        display: inline-block;
+      }
+
+      table {
+        width: 100%;
+        border-collapse: collapse;
+        margin-top: 10px;
+      }
+      th,
+      td {
+        padding: 10px;
+        text-align: left;
+        border-bottom: 1px solid #ddd;
+      }
+      th {
+        background-color: #f8f9fa;
+      }
+
+      /* Placeholder for our future QR scan button */
+      .scan-btn {
+        background-color: #28a745;
+        color: white;
+        border: none;
+        padding: 5px 10px;
+        border-radius: 3px;
+        cursor: pointer;
+        font-size: 12px;
+      }
+      .scan-btn:hover {
+        background-color: #218838;
+      }
+    </style>
+      <link rel="stylesheet" href="/styles/theme.css" />
+  </head>
+  <body>
+    <div class="sidebar">
+      <h2>Gururiz Student</h2>
+      <a href="dashboard.html">📊 Dashboard</a>
+      <a href="schedule.html" class="active">🗓️ My Schedule</a>
+      <a href="attendance.html">📅 My Attendance</a>
+      <a href="messages.html">✉️ My Messages</a>
+      <a href="my-grades.html">📈 My Grades</a>
+      <a
+        href="../../auth/login.html"
+        onclick="localStorage.clear()"
+        style="margin-top: auto; background-color: #c0392b; text-align: center"
+        >🚪 Logout</a
+      >
+    </div>
+
+    <div class="content">
+      <h2>My Schedule & Holidays</h2>
+
+      <div class="card">
+        <h3>⏰ Upcoming Classes</h3>
+        <div
+          id="scanner-container"
+          class="card"
+          style="display: none; border-top: 4px solid #28a745"
+        >
+          <h3>📷 Scan QR Code</h3>
+          <p>Point your camera at the teacher's screen to mark attendance.</p>
+          <div
+            id="reader"
+            style="width: 100%; max-width: 500px; margin: 0 auto"
+          ></div>
+          <button
+            onclick="stopScanner()"
+            style="
+              background-color: #dc3545;
+              color: white;
+              border: none;
+              padding: 10px;
+              margin-top: 10px;
+              border-radius: 4px;
+              cursor: pointer;
+              width: 100%;
+            "
+          >
+            Cancel Scan
+          </button>
+        </div>
+        <table>
+          <thead>
+            <tr>
+              <th>Date</th>
+              <th>Time</th>
+              <th>Action</th>
+            </tr>
+          </thead>
+          <tbody id="timetableBody">
+            <tr>
+              <td colspan="3">Loading schedule...</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+
+      <div class="card">
+        <h3>🌴 Upcoming Holidays</h3>
+        <ul id="holidayList" style="list-style-type: none; padding: 0">
+          <li>Loading holidays...</li>
+        </ul>
+      </div>
+    </div>
+
+    <script type="module">
+      import { API_BASE } from "/config/api.js";
+      import { initPortalShell } from "/src/portal-shell.js";
+      initPortalShell();
+
+      const user = JSON.parse(localStorage.getItem("user"));
+      if (!user || user.role !== "student")
+        window.location.href = "../../auth/login.html";
+
+      async function loadScheduleData() {
+        try {
+          // 1. Fetch Holidays using institute_id
+          const holidayRes = await fetch(
+            `${API_BASE}/api/schedule/holidays/${user.institute_id}`,
+          );
+          const holidays = await holidayRes.json();
+
+          const holidayList = document.getElementById("holidayList");
+          holidayList.innerHTML = "";
+          if (holidays.length === 0)
+            holidayList.innerHTML = "<li>No upcoming holidays.</li>";
+          holidays.forEach((h) => {
+            const date = new Date(h.holiday_date).toLocaleDateString();
+            holidayList.innerHTML += `<li style="padding: 10px 0; border-bottom: 1px solid #eee;"><strong>${date}</strong>: ${h.reason}</li>`;
+          });
+
+          // 2. Fetch the student's profile to get their specific course
+          const profileRes = await fetch(
+            `${API_BASE}/api/students/dashboard/${user.id}`,
+          );
+          const profileData = await profileRes.json();
+
+          // For this example, we assume we can fetch the timetable using the course name or we update the API to return course_id.
+          // Let's fetch ALL timetables for the institute and filter it for their course if needed, or if your dashboard API returns course_id, we use that!
+          // To keep it simple, let's assume your dashboard API returns 'course_id' in profileData.profile.course_id
+          const courseId = profileData.profile.course_id || 1; // Fallback to 1 if not present
+
+          // 3. Fetch Timetable
+          const timeRes = await fetch(
+            `${API_BASE}/api/schedule/timetable/${courseId}`,
+          );
+          const timetable = await timeRes.json();
+
+          const timetableBody = document.getElementById("timetableBody");
+          timetableBody.innerHTML = "";
+
+          if (timetable.length === 0)
+            timetableBody.innerHTML =
+              '<tr><td colspan="3">No classes scheduled.</td></tr>';
+
+          timetable.forEach((t) => {
+            const date = new Date(t.class_date).toLocaleDateString();
+            // We've added a dummy scan button here for our next step!
+            timetableBody.innerHTML += `
+                        <tr>
+                            <td>${date}</td>
+                            <td>${t.start_time} - ${t.end_time}</td>
+                            <td><button class="scan-btn" onclick="startQRScanner(${t.id})">📷 Scan Attendance</button></td>
+                        </tr>
+                    `;
+          });
+        } catch (error) {
+          console.error("Failed to load schedule", error);
+        }
+      }
+
+      //   function startQRScanner(classId) {
+      //     alert("QR Scanner will open here for class ID: " + classId);
+      //   }
+
+      let html5QrcodeScanner = null;
+      let currentScanningClassId = null;
+
+      function startQRScanner(classId) {
+        currentScanningClassId = classId;
+
+        // Show the scanner container
+        document.getElementById("scanner-container").style.display = "block";
+
+        // Initialize the scanner
+        html5QrcodeScanner = new Html5QrcodeScanner("reader", {
+          fps: 10,
+          qrbox: 250,
+        });
+
+        html5QrcodeScanner.render(onScanSuccess, onScanError);
+      }
+
+      function stopScanner() {
+        if (html5QrcodeScanner) {
+          html5QrcodeScanner.clear();
+          document.getElementById("scanner-container").style.display = "none";
+        }
+      }
+
+      //   async function onScanSuccess(decodedText, decodedResult) {
+      //     // Stop scanning once we get a successful read
+      //     stopScanner();
+
+      //     console.log("QR Code Scanned Data: ", decodedText);
+      //     alert(
+      //       "QR Code Detected: " +
+      //         decodedText +
+      //         "\n\nNow we need to send this to the server!",
+      //     );
+
+      //     // TODO: Send data to our backend API!
+      //   }
+
+      //   function onScanError(errorMessage) {
+      //     // We usually ignore errors here, as it just means it hasn't found a QR code yet
+      //   }
+
+      function onScanError(errorMessage) {
+        // We usually ignore errors here, as the camera is just scanning empty space until it finds the QR code.
+        // You can leave this completely empty!
+      }
+      async function onScanSuccess(decodedText, decodedResult) {
+        // 1. Stop the camera immediately
+        stopScanner();
+
+        try {
+          // 2. Send the data to the backend
+          const response = await fetch(
+            `${API_BASE}/api/attendance/scan`,
+            {
+              method: "POST",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify({
+                student_id: user.id,
+                timetable_id: currentScanningClassId,
+                qr_data: decodedText, // The text inside the QR code
+              }),
+            },
+          );
+
+          const result = await response.json();
+
+          // 3. Tell the student if it worked!
+          if (response.ok) {
+            alert(result.message); // Success!
+          } else {
+            alert("❌ Error: " + result.error);
+          }
+        } catch (error) {
+          console.error("Scan error", error);
+          alert("❌ Failed to connect to server.");
+        }
+      }
+
+      window.startQRScanner = startQRScanner;
+      window.stopScanner = stopScanner;
+
+      loadScheduleData();
+    </script>
+  </body>
+</html>

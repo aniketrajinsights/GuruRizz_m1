@@ -1,0 +1,464 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Attendance Report - Gururiz</title>
+    <link rel="stylesheet" href="../../assets/css/style.css" />
+    <style>
+      body {
+        margin: 0;
+        font-family: sans-serif;
+        display: flex;
+        height: 100vh;
+        background-color: #f4f4f4;
+      }
+      .sidebar {
+        width: 250px;
+        background-color: #343a40;
+        color: white;
+        display: flex;
+        flex-direction: column;
+      }
+      .sidebar h2 {
+        text-align: center;
+        padding: 20px 0;
+        border-bottom: 1px solid #4b545c;
+        margin: 0;
+      }
+      .sidebar a {
+        padding: 15px 20px;
+        color: #c2c7d0;
+        text-decoration: none;
+        display: block;
+      }
+      .sidebar a:hover {
+        background-color: #495057;
+        color: white;
+      }
+      .sidebar a.active {
+        background-color: #007bff;
+        color: white;
+      }
+      .content {
+        flex: 1;
+        padding: 20px;
+        overflow-y: auto;
+      }
+
+      .card {
+        background: white;
+        padding: 20px;
+        border-radius: 5px;
+        box-shadow: 0 2px 4px rgba(0, 0, 0, 0.1);
+        margin-bottom: 20px;
+      }
+      h3 {
+        margin-top: 0;
+        color: #333;
+        border-bottom: 2px solid #17a2b8;
+        padding-bottom: 5px;
+        display: inline-block;
+      }
+
+      table {
+        width: 100%;
+        border-collapse: collapse;
+        margin-top: 10px;
+      }
+      th,
+      td {
+        padding: 10px;
+        text-align: left;
+        border-bottom: 1px solid #ddd;
+      }
+      th {
+        background-color: #f8f9fa;
+      }
+      .status-present {
+        color: #28a745;
+        font-weight: bold;
+      }
+
+      .btn-back {
+        background-color: #6c757d;
+        color: white;
+        border: none;
+        padding: 10px 15px;
+        border-radius: 4px;
+        cursor: pointer;
+        margin-bottom: 20px;
+        text-decoration: none;
+        display: inline-block;
+      }
+      .btn-back:hover {
+        background-color: #5a6268;
+      }
+    </style>
+      <link rel="stylesheet" href="/styles/theme.css" />
+  </head>
+  <body>
+    <div class="sidebar">
+      <h2>Gururiz Admin</h2>
+      <a href="dashboard.html">🏠 Dashboard</a>
+      <a href="students.html">🎓 Students</a>
+      <a href="courses.html">📚 Courses</a>
+      <a href="schedule.html">🗓️ Schedule</a>
+      <a href="attendance.html" class="active">📅 Attendance</a>
+      <a href="fees.html">💰 Fees</a>
+      <a href="../../auth/login.html" onclick="localStorage.clear()"
+        >🚪 Logout</a
+      >
+    </div>
+
+    <div class="content">
+      <!-- <a href="attendance.html" class="btn-back">⬅️ Back to Schedule</a> -->
+      <div class="header-row">
+        <h2 style="margin: 0; color: #333">📋 Live Attendance Report</h2>
+        <div>
+          <button
+            onclick="markAll('present')"
+            style="
+              background-color: #28a745;
+              color: white;
+              border: none;
+              padding: 8px 15px;
+              border-radius: 4px;
+              cursor: pointer;
+              margin-right: 5px;
+            "
+          >
+            ✅ Mark All Present
+          </button>
+          <button
+            onclick="markAll('absent')"
+            style="
+              background-color: #dc3545;
+              color: white;
+              border: none;
+              padding: 8px 15px;
+              border-radius: 4px;
+              cursor: pointer;
+              margin-right: 15px;
+            "
+          >
+            ❌ Mark All Absent
+          </button>
+          <a href="attendance.html" class="btn-back">⬅️ Back to Schedule</a>
+        </div>
+      </div>
+
+      <div class="card">
+        <h3>📋 Class Attendance Report</h3>
+        <table>
+          <!-- <thead>
+            <tr>
+              <th>Roll Number</th>
+              <th>Student Name</th>
+              <th>Date</th>
+              <th>Status</th>
+            </tr>
+          </thead> -->
+          <thead>
+            <tr>
+              <th>Roll Number</th>
+              <th>Student Name</th>
+              <th>Status</th>
+              <th>Action</th>
+            </tr>
+          </thead>
+          <tbody id="reportBody">
+            <tr>
+              <td colspan="4">Loading report...</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+
+    <!-- <script type="module">
+      import { API_BASE } from "/config/api.js";
+      import { initPortalShell } from "/src/portal-shell.js";
+      initPortalShell();
+
+      // 1. Check if user is logged in as admin
+      const user = JSON.parse(localStorage.getItem("user"));
+      if (!user || user.role !== "admin")
+        window.location.href = "../../auth/login.html";
+
+      // 2. Extract the timetable ID from the URL (e.g., report.html?id=5)
+      const urlParams = new URLSearchParams(window.location.search);
+      const timetableId = urlParams.get("id");
+
+      // 3. Fetch the report data
+      async function loadReport() {
+        if (!timetableId) {
+          document.getElementById("reportBody").innerHTML =
+            '<tr><td colspan="4">No class selected. Please go back and select a class.</td></tr>';
+          return;
+        }
+
+        try {
+          //   const response = await fetch(
+          //     `${API_BASE}/api/attendance/report/${timetableId}`,
+          //   );
+          const response = await fetch(
+            `${API_BASE}/api/attendance/class-report/${timetableId}`,
+          );
+          const reportData = await response.json();
+
+          const tbody = document.getElementById("reportBody");
+          tbody.innerHTML = "";
+
+          if (reportData.length === 0) {
+            tbody.innerHTML =
+              '<tr><td colspan="4" style="text-align: center;">No students have marked attendance for this class yet.</td></tr>';
+            return;
+          }
+
+          reportData.forEach((record) => {
+            const date = new Date(record.date).toLocaleDateString();
+            // Capitalize the first letter of the status
+            const statusText =
+              record.status.charAt(0).toUpperCase() + record.status.slice(1);
+
+            tbody.innerHTML += `
+                        <tr>
+                            <td>${record.roll_number}</td>
+                            <td><strong>${record.name}</strong></td>
+                            <td>${date}</td>
+                            <td class="status-present">✔️ ${statusText}</td>
+                        </tr>
+                    `;
+          });
+        } catch (err) {
+          console.error("Error loading report", err);
+          document.getElementById("reportBody").innerHTML =
+            '<tr><td colspan="4">Failed to load report data.</td></tr>';
+        }
+      }
+
+      window.updateAttendance = updateAttendance;
+      window.markAll = markAll;
+
+      loadReport();
+    </script> -->
+
+    <!-- <script type="module">
+      import { API_BASE } from "/config/api.js";
+      import { initPortalShell } from "/src/portal-shell.js";
+      initPortalShell();
+
+      // 1. Check if user is logged in as admin
+      const user = JSON.parse(localStorage.getItem("user"));
+      if (!user || user.role !== "admin")
+        window.location.href = "../../auth/login.html";
+
+      // 2. Extract the timetable ID from the URL
+      const urlParams = new URLSearchParams(window.location.search);
+      const timetableId = urlParams.get("id");
+
+      // 3. Fetch the report data
+      async function loadReport() {
+        if (!timetableId) {
+          document.getElementById("reportBody").innerHTML =
+            '<tr><td colspan="4">No class selected. Please go back and select a class.</td></tr>';
+          return;
+        }
+
+        try {
+          const response = await fetch(
+            `${API_BASE}/api/attendance/class-report/${timetableId}`,
+          );
+          const reportData = await response.json();
+
+          const tbody = document.getElementById("reportBody");
+          tbody.innerHTML = "";
+
+          if (reportData.length === 0) {
+            tbody.innerHTML =
+              '<tr><td colspan="4" style="text-align: center;">No students found for this course.</td></tr>';
+            return;
+          }
+
+          reportData.forEach((record) => {
+            // Setup our buttons and badges depending on the student's status
+            let statusBadge = "";
+            let actionButton = "";
+
+            if (record.status === "present") {
+              statusBadge = `<span style="background: #d4edda; color: #155724; padding: 5px; border-radius: 5px;">✔️ Present</span>`;
+              actionButton = `<button onclick="updateAttendance(${record.student_id}, 'absent')" style="background: #dc3545; color: white; border: none; padding: 5px; cursor: pointer; border-radius: 3px;">Mark Absent</button>`;
+            } else {
+              statusBadge = `<span style="background: #f8d7da; color: #721c24; padding: 5px; border-radius: 5px;">❌ Absent</span>`;
+              actionButton = `<button onclick="updateAttendance(${record.student_id}, 'present')" style="background: #28a745; color: white; border: none; padding: 5px; cursor: pointer; border-radius: 3px;">Mark Present</button>`;
+            }
+
+            tbody.innerHTML += `
+                        <tr>
+                            <td>${record.roll_number}</td>
+                            <td><strong>${record.name}</strong></td>
+                            <td>${statusBadge}</td>
+                            <td>${actionButton}</td>
+                        </tr>
+                    `;
+          });
+        } catch (err) {
+          console.error("Error loading report", err);
+          document.getElementById("reportBody").innerHTML =
+            '<tr><td colspan="4">Failed to load report data.</td></tr>';
+        }
+      }
+
+      // 4. Send manual override to the database
+      async function updateAttendance(studentId, newStatus) {
+        try {
+          const response = await fetch(
+            `${API_BASE}/api/attendance/manual`,
+            {
+              method: "POST",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify({
+                student_id: studentId,
+                timetable_id: timetableId,
+                status: newStatus,
+              }),
+            },
+          );
+
+          if (response.ok) {
+            loadReport(); // Reload the table to show the new status!
+          } else {
+            alert("Failed to update attendance.");
+          }
+        } catch (error) {
+          console.error("Error updating", error);
+        }
+      }
+
+      loadReport();
+    </script> -->
+
+    <script type="module">
+      import { API_BASE } from "/config/api.js";
+      import { initPortalShell } from "/src/portal-shell.js";
+      initPortalShell();
+
+      // 1. Check if user is logged in as admin
+      const user = JSON.parse(localStorage.getItem("user"));
+      if (!user || user.role !== "admin")
+        window.location.href = "../../auth/login.html";
+
+      // 2. Extract the timetable ID from the URL
+      const urlParams = new URLSearchParams(window.location.search);
+      const timetableId = urlParams.get("id");
+
+      // NEW: A place to remember our students!
+      let currentStudents = [];
+
+      // 3. Fetch the report data
+      async function loadReport() {
+        if (!timetableId) {
+          document.getElementById("reportBody").innerHTML =
+            '<tr><td colspan="4">No class selected. Please go back and select a class.</td></tr>';
+          return;
+        }
+
+        try {
+          const response = await fetch(
+            `${API_BASE}/api/attendance/class-report/${timetableId}`,
+          );
+          const reportData = await response.json();
+
+          // Save the data to our global array so the "Mark All" buttons can use it
+          currentStudents = reportData;
+
+          const tbody = document.getElementById("reportBody");
+          tbody.innerHTML = "";
+
+          if (reportData.length === 0) {
+            tbody.innerHTML =
+              '<tr><td colspan="4" style="text-align: center;">No students found for this course.</td></tr>';
+            return;
+          }
+
+          reportData.forEach((record) => {
+            let statusBadge = "";
+            let actionButton = "";
+
+            if (record.status === "present") {
+              statusBadge = `<span style="background: #d4edda; color: #155724; padding: 5px; border-radius: 5px;">✔️ Present</span>`;
+              actionButton = `<button onclick="updateAttendance(${record.student_id}, 'absent', true)" style="background: #dc3545; color: white; border: none; padding: 5px; cursor: pointer; border-radius: 3px;">Mark Absent</button>`;
+            } else {
+              statusBadge = `<span style="background: #f8d7da; color: #721c24; padding: 5px; border-radius: 5px;">❌ Absent</span>`;
+              actionButton = `<button onclick="updateAttendance(${record.student_id}, 'present', true)" style="background: #28a745; color: white; border: none; padding: 5px; cursor: pointer; border-radius: 3px;">Mark Present</button>`;
+            }
+
+            tbody.innerHTML += `
+                        <tr>
+                            <td>${record.roll_number}</td>
+                            <td><strong>${record.name}</strong></td>
+                            <td>${statusBadge}</td>
+                            <td>${actionButton}</td>
+                        </tr>
+                    `;
+          });
+        } catch (err) {
+          console.error("Error loading report", err);
+          document.getElementById("reportBody").innerHTML =
+            '<tr><td colspan="4">Failed to load report data.</td></tr>';
+        }
+      }
+
+      // 4. Send manual override to the database
+      // Added a 'reloadAfter' parameter so we don't reload the table 50 times during a "Mark All" loop!
+      async function updateAttendance(
+        studentId,
+        newStatus,
+        reloadAfter = false,
+      ) {
+        try {
+          const response = await fetch(
+            `${API_BASE}/api/attendance/manual`,
+            {
+              method: "POST",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify({
+                student_id: studentId,
+                timetable_id: timetableId,
+                status: newStatus,
+              }),
+            },
+          );
+
+          if (response.ok && reloadAfter) {
+            loadReport();
+          }
+        } catch (error) {
+          console.error("Error updating", error);
+        }
+      }
+
+      // 5. NEW: Mark all students at once!
+      async function markAll(newStatus) {
+        // Change the button text so the Admin knows it is loading
+        document.getElementById("reportBody").innerHTML =
+          `<tr><td colspan="4" style="text-align: center;">Processing... Please wait! ⏳</td></tr>`;
+
+        // Loop through every single student in our saved array
+        for (const student of currentStudents) {
+          // We pass 'false' so it doesn't reload the table until the very end
+          await updateAttendance(student.student_id, newStatus, false);
+        }
+
+        // Once the loop is totally finished, reload the table once!
+        loadReport();
+      }
+
+      window.updateAttendance = updateAttendance;
+      window.markAll = markAll;
+
+      loadReport();
+    </script>
+  </body>
+</html>

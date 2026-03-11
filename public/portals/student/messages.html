@@ -1,0 +1,194 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>My Messages - Gururiz</title>
+    <style>
+      body {
+        margin: 0;
+        font-family: sans-serif;
+        display: flex;
+        height: 100vh;
+        background-color: #f4f4f4;
+      }
+      .sidebar {
+        width: 250px;
+        background-color: #343a40;
+        color: white;
+        display: flex;
+        flex-direction: column;
+      }
+      .sidebar h2 {
+        text-align: center;
+        padding: 20px 0;
+        border-bottom: 1px solid #4b545c;
+        margin: 0;
+      }
+      .sidebar a {
+        padding: 15px 20px;
+        color: #c2c7d0;
+        text-decoration: none;
+        display: block;
+      }
+      .sidebar a:hover {
+        background-color: #495057;
+        color: white;
+      }
+      .sidebar a.active {
+        background-color: #007bff;
+        color: white;
+      }
+      .content {
+        flex: 1;
+        padding: 20px;
+        overflow-y: auto;
+      }
+
+      .message-card {
+        background: white;
+        padding: 15px;
+        border-radius: 5px;
+        box-shadow: 0 2px 4px rgba(0, 0, 0, 0.1);
+        margin-bottom: 15px;
+        border-left: 5px solid #ccc;
+      }
+      .unread {
+        border-left-color: #007bff;
+        background-color: #f8faff;
+      }
+      .badge-new {
+        background-color: #007bff;
+        color: white;
+        padding: 3px 8px;
+        border-radius: 10px;
+        font-size: 12px;
+        font-weight: bold;
+        margin-bottom: 10px;
+        display: inline-block;
+      }
+
+      .date-text {
+        color: #6c757d;
+        font-size: 13px;
+        margin-bottom: 10px;
+      }
+      .btn-read {
+        background-color: #28a745;
+        color: white;
+        border: none;
+        padding: 5px 10px;
+        border-radius: 3px;
+        cursor: pointer;
+        font-size: 13px;
+        margin-top: 10px;
+      }
+    </style>
+      <link rel="stylesheet" href="/styles/theme.css" />
+  </head>
+  <body>
+    <div class="sidebar">
+      <h2>Gururiz Student</h2>
+      <a href="dashboard.html">🏠 Dashboard</a>
+      <a href="schedule.html">🗓️ My Schedule</a>
+      <a href="attendance.html">📅 My Attendance</a>
+      <a href="messages.html" class="active">✉️ My Messages</a>
+      <a href="my-grades.html">📈 My Grades</a>
+      <!-- <a href="../../auth/login.html" onclick="localStorage.clear()"
+        >🚪 Logout</a
+      > -->
+      <a
+        href="../../auth/login.html"
+        onclick="localStorage.clear()"
+        style="margin-top: auto; background-color: #c0392b; text-align: center"
+        >🚪 Logout</a
+      >
+    </div>
+
+    <div class="content">
+      <h2>My Messages</h2>
+      <div id="inboxContainer">
+        <p>Loading your messages...</p>
+      </div>
+    </div>
+
+    <script type="module">
+      import { API_BASE } from "/config/api.js";
+      import { initPortalShell } from "/src/portal-shell.js";
+      initPortalShell();
+
+      const user = JSON.parse(localStorage.getItem("user"));
+      if (!user || user.role !== "student")
+        window.location.href = "../../auth/login.html";
+
+      async function loadMessages() {
+        try {
+          // Fetch notifications for this specific user
+          const response = await fetch(
+            `${API_BASE}/api/notifications/${user.id}`,
+          );
+          const messages = await response.json();
+
+          const inbox = document.getElementById("inboxContainer");
+          inbox.innerHTML = ""; // Clear loading text
+
+          if (messages.length === 0) {
+            inbox.innerHTML =
+              '<p style="color: #666;">You have no new messages! 🎉</p>';
+            return;
+          }
+
+          // Loop through messages and display them
+          messages.forEach((msg) => {
+            const date = new Date(msg.created_at).toLocaleString();
+
+            // Check if the message is unread to apply different styles
+            const isUnread = msg.is_read === 0;
+            const cardClass = isUnread ? "message-card unread" : "message-card";
+            const newBadge = isUnread
+              ? `<span class="badge-new">New!</span>`
+              : "";
+            const readButton = isUnread
+              ? `<button class="btn-read" onclick="markAsRead(${msg.id})">Mark as Read ✓</button>`
+              : "";
+
+            inbox.innerHTML += `
+                        <div class="${cardClass}">
+                            ${newBadge}
+                            <div class="date-text">${date}</div>
+                            <div style="color: #333; line-height: 1.5;">${msg.message}</div>
+                            ${readButton}
+                        </div>
+                    `;
+          });
+        } catch (error) {
+          console.error("Error loading messages:", error);
+          document.getElementById("inboxContainer").innerHTML =
+            "<p>Error loading messages.</p>";
+        }
+      }
+
+      async function markAsRead(notificationId) {
+        try {
+          const response = await fetch(
+            `${API_BASE}/api/notifications/read/${notificationId}`,
+            {
+              method: "PUT",
+            },
+          );
+
+          if (response.ok) {
+            loadMessages();
+          }
+        } catch (error) {
+          console.error("Error updating message:", error);
+        }
+      }
+
+      window.markAsRead = markAsRead;
+
+      // Load messages when the page opens
+      loadMessages();
+    </script>
+  </body>
+</html>

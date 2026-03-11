@@ -1,0 +1,572 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Post Marks - Admin</title>
+    <style>
+      body {
+        margin: 0;
+        font-family: sans-serif;
+        display: flex;
+        height: 100vh;
+        background-color: #f4f4f4;
+      }
+      .sidebar {
+        width: 250px;
+        background-color: #343a40;
+        color: white;
+        display: flex;
+        flex-direction: column;
+      }
+      .sidebar h2 {
+        text-align: center;
+        padding: 20px 0;
+        border-bottom: 1px solid #4b545c;
+        margin: 0;
+      }
+      .sidebar a {
+        padding: 15px 20px;
+        color: #c2c7d0;
+        text-decoration: none;
+        display: block;
+      }
+      .sidebar a:hover {
+        background-color: #495057;
+        color: white;
+      }
+      .content {
+        flex: 1;
+        padding: 20px;
+        overflow-y: auto;
+      }
+
+      .card {
+        background: white;
+        padding: 20px;
+        border-radius: 5px;
+        box-shadow: 0 2px 4px rgba(0, 0, 0, 0.1);
+        margin-bottom: 20px;
+      }
+      .form-row {
+        display: flex;
+        gap: 15px;
+        margin-bottom: 15px;
+      }
+      .form-group {
+        flex: 1;
+      }
+      label {
+        display: block;
+        margin-bottom: 5px;
+        font-weight: bold;
+        font-size: 14px;
+      }
+      input,
+      select {
+        width: 100%;
+        padding: 8px;
+        border: 1px solid #ccc;
+        border-radius: 4px;
+        box-sizing: border-box;
+      }
+
+      table {
+        width: 100%;
+        border-collapse: collapse;
+        margin-top: 15px;
+      }
+      th,
+      td {
+        padding: 10px;
+        text-align: left;
+        border-bottom: 1px solid #ddd;
+      }
+      th {
+        background-color: #f8f9fa;
+      }
+      .mark-input {
+        width: 80px;
+        text-align: center;
+      }
+
+      .btn-submit {
+        background-color: #28a745;
+        color: white;
+        border: none;
+        padding: 10px 20px;
+        border-radius: 4px;
+        cursor: pointer;
+        font-size: 16px;
+        margin-top: 15px;
+        width: 100%;
+      }
+    </style>
+      <link rel="stylesheet" href="/styles/theme.css" />
+  </head>
+  <body>
+    <div class="sidebar">
+      <h2>Gururiz Admin</h2>
+      <a href="dashboard.html">🏠 Dashboard</a>
+      <a href="attendance.html">📅 Manage Attendance</a>
+      <a href="send-message.html">📢 Send Messages</a>
+      <a href="post-marks.html" style="background-color: #007bff; color: white"
+        >📝 Post Marks</a
+      >
+      <a href="../../auth/login.html" onclick="localStorage.clear()"
+        >🚪 Logout</a
+      >
+    </div>
+
+    <div class="content">
+      <h2>Post Exam Marks</h2>
+
+      <div class="card">
+        <h3 style="margin-top: 0">1. Test Details</h3>
+        <div class="form-row">
+          <div class="form-group">
+            <label>Test Name</label>
+            <input type="text" id="testName" placeholder="e.g., Midterm Exam" />
+          </div>
+          <div class="form-group">
+            <label>Test Date</label>
+            <input type="date" id="testDate" />
+          </div>
+        </div>
+        <div class="form-row">
+          <div class="form-group">
+            <label>Max Marks</label>
+            <input type="number" id="maxMarks" placeholder="e.g., 100" />
+          </div>
+          <div class="form-group">
+            <label>Select Class</label>
+            <select id="courseSelect" onchange="loadStudentsForClass()">
+              <option value="">-- Choose a Class --</option>
+              <option value="1">Class 10 - Mathematics</option>
+              <option value="2">Class 12 - Physics</option>
+            </select>
+          </div>
+        </div>
+      </div>
+
+      <button
+        type="button"
+        onclick="showPreviousTests()"
+        style="
+          background-color: #6c757d;
+          color: white;
+          border: none;
+          padding: 10px;
+          border-radius: 4px;
+          cursor: pointer;
+          margin-bottom: 10px;
+        "
+      >
+        📂 Edit Previous Marks
+      </button>
+
+      <div
+        id="testModal"
+        style="
+          display: none;
+          position: fixed;
+          z-index: 1000;
+          left: 0;
+          top: 0;
+          width: 100%;
+          height: 100%;
+          background-color: rgba(0, 0, 0, 0.5);
+        "
+      >
+        <div
+          style="
+            background-color: white;
+            margin: 10% auto;
+            padding: 20px;
+            border-radius: 8px;
+            width: 50%;
+            max-height: 70vh;
+            overflow-y: auto;
+          "
+        >
+          <h3>Select a Test to Edit</h3>
+          <ul id="testList" style="list-style: none; padding: 0"></ul>
+          <button
+            onclick="
+              document.getElementById('testModal').style.display = 'none'
+            "
+            style="margin-top: 10px"
+          >
+            Close
+          </button>
+        </div>
+      </div>
+
+      <div class="card" id="gradingSection" style="display: none">
+        <div
+          style="
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+          "
+        >
+          <h3 style="margin: 0">2. Enter Marks</h3>
+          <input
+            type="text"
+            id="searchInput"
+            placeholder="🔍 Search student..."
+            oninput="filterStudents()"
+            style="width: 250px"
+          />
+        </div>
+
+        <table>
+          <thead>
+            <tr>
+              <th>Roll No.</th>
+              <th>Student Name</th>
+              <th>Marks Obtained</th>
+            </tr>
+          </thead>
+          <tbody id="studentsTableBody"></tbody>
+          <!-- <tbody id="marksTableBody"></tbody> -->
+        </table>
+
+        <button class="btn-submit" onclick="saveAllMarks()">
+          Save All Marks ✅
+        </button>
+      </div>
+    </div>
+
+    <script type="module">
+      import { API_BASE } from "/config/api.js";
+      import { initPortalShell } from "/src/portal-shell.js";
+      initPortalShell();
+
+      // We will write the JavaScript logic here next!
+      // 1. Verify Admin
+      const user = JSON.parse(localStorage.getItem("user"));
+      if (!user || user.role !== "admin")
+        window.location.href = "../../auth/login.html";
+
+      // 2. Fetch and display students when a class is selected
+      async function loadStudentsForClass() {
+        const courseId = document.getElementById("courseSelect").value;
+        const gradingSection = document.getElementById("gradingSection");
+        const tbody = document.getElementById("studentsTableBody");
+
+        if (!courseId) {
+          gradingSection.style.display = "none"; // Hide if no class selected
+          return;
+        }
+
+        try {
+          const response = await fetch(
+            `${API_BASE}/api/marks/students/${courseId}`,
+          );
+          const students = await response.json();
+
+          tbody.innerHTML = "marksTableBody"; // Clear old data
+
+          students.forEach((student) => {
+            // Notice the data-studentid attribute we add to the input box!
+            tbody.innerHTML += `
+                <tr class="student-row">
+                    <td>${student.roll_number || "N/A"}</td>
+                    <td class="student-name">${student.name}</td>
+                    <td>
+                        <input type="number" class="mark-input" data-studentid="${student.id}" placeholder="0" min="0">
+                    </td>
+                </tr>
+            `;
+          });
+
+          gradingSection.style.display = "block"; // Show the grading table
+        } catch (error) {
+          console.error("Error loading students:", error);
+        }
+      }
+
+      // 3. The Search Bar Logic
+      function filterStudents() {
+        const query = document
+          .getElementById("searchInput")
+          .value.toLowerCase();
+        const rows = document.querySelectorAll(".student-row");
+
+        rows.forEach((row) => {
+          const name = row
+            .querySelector(".student-name")
+            .innerText.toLowerCase();
+          if (name.includes(query)) {
+            row.style.display = "";
+          } else {
+            row.style.display = "none";
+          }
+        });
+      }
+
+      async function saveAllMarks() {
+        const testName = document.getElementById("testName").value;
+        const testDate = document.getElementById("testDate").value;
+        const maxMarks = document.getElementById("maxMarks").value;
+        const courseId = document.getElementById("courseSelect").value;
+
+        // Basic validation to make sure the Admin filled out the top section
+        if (!testName || !testDate || !maxMarks || !courseId) {
+          alert("⚠️ Please fill out all the Test Details at the top!");
+          return;
+        }
+
+        // Gather all the grades from the table
+        const markInputs = document.querySelectorAll(".mark-input");
+        const marksData = [];
+
+        markInputs.forEach((input) => {
+          const studentId = input.getAttribute("data-studentid");
+          const marksObtained = input.value;
+
+          // Only add to our list if the Admin actually typed a number
+          if (marksObtained !== "") {
+            marksData.push({
+              student_id: studentId,
+              marks_obtained: marksObtained,
+            });
+          }
+        });
+
+        if (marksData.length === 0) {
+          alert("⚠️ Please enter at least one grade before saving.");
+          return;
+        }
+
+        // We have our data! Next, we need to send it to the backend.
+        try {
+          const response = await fetch(`${API_BASE}/api/marks/save`, {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({
+              testName,
+              testDate,
+              maxMarks,
+              courseId,
+              marksData,
+            }),
+          });
+
+          if (response.ok) {
+            alert("✅ Marks saved successfully!");
+            document.getElementById("gradingSection").style.display = "none";
+            document.getElementById("courseSelect").value = ""; // Reset the form
+          } else {
+            alert("❌ Error saving marks.");
+          }
+        } catch (error) {
+          console.error("Error:", error);
+        }
+      }
+
+      // Add this right below your Admin verification logic
+      async function loadClasses() {
+        try {
+          // Fetch real courses using the Admin's institute_id
+          const response = await fetch(
+            `${API_BASE}/api/courses/${user.institute_id}`,
+          );
+          const courses = await response.json();
+
+          const courseSelect = document.getElementById("courseSelect");
+
+          // Clear out those hardcoded placeholders, but keep the default prompt
+          courseSelect.innerHTML =
+            '<option value="">-- Choose a Class --</option>';
+
+          // Loop through the real courses and create an <option> for each one
+          courses.forEach((course) => {
+            courseSelect.innerHTML += `<option value="${course.id}">${course.name}</option>`;
+          });
+        } catch (error) {
+          console.error("Error loading classes:", error);
+        }
+      }
+      async function showPreviousTests() {
+        const courseId = document.getElementById("courseSelect").value;
+
+        if (!courseId) {
+          alert("Please select a class first!");
+          return;
+        }
+
+        try {
+          const response = await fetch(
+            `${API_BASE}/api/marks/tests/${courseId}`,
+          );
+          const tests = await response.json();
+
+          const testList = document.getElementById("testList");
+          const modal = document.getElementById("testModal");
+
+          testList.innerHTML = ""; // Clear old list
+
+          if (tests.length === 0) {
+            testList.innerHTML =
+              "<li>No previous tests found for this class.</li>";
+          } else {
+            tests.forEach((test) => {
+              const date = new Date(test.test_date).toLocaleDateString();
+              testList.innerHTML += `
+                    <li style="padding: 10px; border-bottom: 1px solid #eee; cursor: pointer; hover: background-color: #f0f0f0;" 
+                        onclick="loadTestForEditing('${test.test_name}', '${test.test_date}', '${test.max_marks}')">
+                        <strong>${test.test_name}</strong> — ${date} (Max: ${test.max_marks})
+                    </li>
+                `;
+            });
+          }
+
+          modal.style.display = "block"; // Show the popup
+        } catch (error) {
+          console.error("Error fetching tests:", error);
+        }
+      }
+
+      //   async function loadTestForEditing(testName, testDate, maxMarks) {
+      //     // 1. Fill the top inputs so the Admin knows what they are editing
+      //     document.getElementById("testName").value = testName;
+      //     document.getElementById("testDate").value = testDate.split("T")[0]; // Format date for input
+      //     document.getElementById("maxMarks").value = maxMarks;
+
+      //     // 2. Hide the modal
+      //     document.getElementById("testModal").style.display = "none";
+
+      //     const courseId = document.getElementById("courseSelect").value;
+
+      //     try {
+      //       // 3. Fetch existing marks for this specific test
+      //       const response = await fetch(
+      //         `${API_BASE}/api/marks/existing/${courseId}/${testName}`,
+      //       );
+      //       const existingMarks = await response.json();
+
+      //       // 4. Now we trigger the table to build, passing in the existing marks
+      //       renderGradingTable(existingMarks);
+      //     } catch (error) {
+      //       console.error("Error loading test data:", error);
+      //     }
+      //   }
+
+      //   chatgpt
+      async function loadTestForEditing(testName, testDate, maxMarks) {
+        const courseId = document.getElementById("courseSelect").value;
+
+        document.getElementById("testName").value = testName;
+        document.getElementById("testDate").value = testDate.split("T")[0];
+        document.getElementById("maxMarks").value = maxMarks;
+
+        document.getElementById("testModal").style.display = "none";
+
+        await renderGradingTable(courseId, testName);
+      }
+
+      //   async function renderGradingTable(existingMarks = []) {
+      //     const courseId = document.getElementById("courseSelect").value;
+
+      //     try {
+      //       // 1. Always fetch the latest list of students in the class
+      //       const response = await fetch(
+      //         `${API_BASE}/api/marks/students/${courseId}`,
+      //       );
+      //       const students = await response.json();
+
+      //       const tbody = document.getElementById("marksTableBody");
+      //       tbody.innerHTML = "";
+
+      //       students.forEach((student) => {
+      //         // 2. Check if this specific student has a saved mark in our 'existingMarks' array
+      //         const savedRecord = existingMarks.find(
+      //           (m) => m.student_id === student.id,
+      //         );
+      //         const score = savedRecord ? savedRecord.marks_obtained : 0;
+
+      //         // 3. Create the row with a unique ID for each input
+      //         tbody.innerHTML += `
+      //             <tr>
+      //                 <td>${student.roll_number}</td>
+      //                 <td>${student.name}</td>
+      //                 <td>
+      //                     <input type="number"
+      //                            class="student-mark"
+      //                            data-student-id="${student.id}"
+      //                            value="${score}"
+      //                            min="0"
+      //                            style="width: 60px;">
+      //                 </td>
+      //             </tr>
+      //         `;
+      //       });
+      //     } catch (error) {
+      //       console.error("Error rendering table:", error);
+      //     }
+      //   }
+
+      // chatgpt
+
+      async function renderGradingTable(courseId, testName) {
+        try {
+          const studentsRes = await fetch(
+            `${API_BASE}/api/marks/students/${courseId}`,
+          );
+          const students = await studentsRes.json();
+
+          const marksRes = await fetch(
+            `${API_BASE}/api/marks/existing/${courseId}/${testName}`,
+          );
+          const existingMarks = await marksRes.json();
+
+          const tbody = document.getElementById("studentsTableBody");
+
+          if (!tbody) {
+            console.error("studentsTableBody not found");
+            return;
+          }
+
+          tbody.innerHTML = "";
+
+          students.forEach((student) => {
+            const existing = existingMarks.find(
+              (m) => m.student_id === student.id,
+            );
+
+            const markValue = existing ? existing.marks_obtained : "";
+
+            tbody.innerHTML += `
+        <tr class="student-row">
+          <td>${student.roll_number || "N/A"}</td>
+          <td class="student-name">${student.name}</td>
+          <td>
+            <input type="number"
+              class="mark-input"
+              data-studentid="${student.id}"
+              value="${markValue}"
+              min="0">
+          </td>
+        </tr>
+      `;
+          });
+
+          document.getElementById("gradingSection").style.display = "block";
+        } catch (err) {
+          console.error("Error rendering table:", err);
+        }
+      }
+
+      window.loadStudentsForClass = loadStudentsForClass;
+      window.showPreviousTests = showPreviousTests;
+      window.filterStudents = filterStudents;
+      window.saveAllMarks = saveAllMarks;
+      window.loadTestForEditing = loadTestForEditing;
+
+      // Call the function so it runs as soon as the page loads!
+      loadClasses();
+    </script>
+  </body>
+</html>

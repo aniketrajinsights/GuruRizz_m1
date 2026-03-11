@@ -1,0 +1,125 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Parent Inbox - GuruRizz</title>
+    <link rel="stylesheet" href="../../assets/css/style.css" />
+    <link rel="stylesheet" href="/styles/theme.css" />
+    <style>
+      .inbox-list {
+        list-style: none;
+        padding: 0;
+        margin: var(--space-4) 0 0;
+        display: grid;
+        gap: var(--space-3);
+      }
+
+      .inbox-item {
+        background: rgba(255, 255, 255, 0.02);
+        border: 1px solid var(--border-soft);
+        border-radius: var(--radius-md);
+        padding: var(--space-4);
+      }
+
+      .inbox-item.unread {
+        border-left: 3px solid var(--accent);
+        background: rgba(255, 122, 24, 0.08);
+      }
+
+      .inbox-date {
+        font-size: 12px;
+        margin-bottom: var(--space-2);
+        color: rgba(167, 180, 195, 0.9);
+      }
+
+      .inbox-text {
+        color: var(--text-primary);
+      }
+
+      .empty-inbox {
+        text-align: center;
+        padding: var(--space-6);
+      }
+    </style>
+  </head>
+  <body>
+    <div class="sidebar"></div>
+
+    <div class="content">
+      <header class="page-header">
+        <h2>Inbox</h2>
+      </header>
+
+      <main class="page-body">
+        <div class="card">
+          <h3>Latest Notifications</h3>
+          <ul id="messageList" class="inbox-list">
+            <li class="empty-inbox">Loading messages...</li>
+          </ul>
+        </div>
+      </main>
+    </div>
+
+    <script type="module">
+      import { API_BASE } from "/config/api.js";
+      import { initPortalShell } from "/src/portal-shell.js";
+
+      initPortalShell();
+
+      const user = JSON.parse(localStorage.getItem("user"));
+      if (!user || user.role !== "parent") {
+        window.location.href = "../../auth/login.html";
+      }
+
+      const messageList = document.getElementById("messageList");
+
+      function renderMessages(messages) {
+        if (!Array.isArray(messages) || messages.length === 0) {
+          messageList.innerHTML = '<li class="empty-inbox">No messages in your inbox.</li>';
+          return;
+        }
+
+        messageList.innerHTML = "";
+
+        messages.forEach((msg) => {
+          const isUnread = msg.is_read === 0;
+          const itemClass = isUnread ? "inbox-item unread" : "inbox-item";
+          const date = new Date(msg.created_at).toLocaleString();
+
+          messageList.insertAdjacentHTML(
+            "beforeend",
+            `<li class="${itemClass}">
+              <div class="inbox-date">${date}</div>
+              <div class="inbox-text">${msg.message}</div>
+            </li>`,
+          );
+        });
+      }
+
+      async function loadMessages() {
+        try {
+          const response = await fetch(`${API_BASE}/api/notifications/${user.id}`);
+          const messages = await response.json();
+          renderMessages(messages);
+        } catch (error) {
+          console.error("Error loading messages", error);
+          messageList.innerHTML = '<li class="empty-inbox">Unable to load messages.</li>';
+        }
+      }
+
+      async function markAllAsRead() {
+        try {
+          await fetch(`${API_BASE}/api/notifications/read-all/${user.id}`, {
+            method: "PUT",
+          });
+        } catch (error) {
+          console.error("Failed to mark as read", error);
+        }
+      }
+
+      loadMessages();
+      markAllAsRead();
+    </script>
+  </body>
+</html>
